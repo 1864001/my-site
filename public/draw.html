@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>画板</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: "Microsoft YaHei", Arial, sans-serif;
+    background: #f3f6fa;
+    padding: 20px;
+  }
+
+  .container {
+    width: 960px;
+    margin: 0 auto;
+    background: #fff;
+    padding: 16px;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+  }
+
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  h2 {
+    text-align: center;
+    color: #222;
+    flex-grow: 1;
+  }
+
+  .back-home {
+    text-decoration: none;
+    color: #4488ff;
+    font-size: 14px;
+  }
+  .back-home:hover {
+    color: #2b70ee;
+    text-decoration: underline;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 8px;
+    background: #4488ff;
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+
+  button:hover {
+    background: #2b70ee;
+  }
+
+  button.danger {
+    background: #ff5f5f;
+  }
+
+  button.danger:hover {
+    background: #ee4242;
+  }
+
+  label {
+    font-size: 14px;
+    color: #333;
+  }
+
+  input[type="color"] {
+    width: 40px;
+    height: 32px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    background: transparent;
+  }
+
+  input[type="range"] {
+    width: 160px;
+    cursor: pointer;
+  }
+
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 600px;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="top-bar">
+    <a href="/" class="back-home">← 返回首页</a>
+    <h2>画板</h2>
+    <div></div>
+  </div>
+
+  <div class="toolbar">
+    <button id="penBtn">画笔</button>
+    <button id="eraserBtn">橡皮</button>
+    <label>颜色 <input type="color" id="colorInput" value="#000000" /></label>
+    <label>粗细 <input type="range" id="lineWidthInput" min="1" max="40" value="4" /></label>
+    <button id="clearBtn">清空画布</button>
+    <button id="saveBtn">保存图片</button>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="board"></canvas>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("board");
+const ctx = canvas.getContext("2d");
+
+const penBtn = document.getElementById("penBtn");
+const eraserBtn = document.getElementById("eraserBtn");
+const colorInput = document.getElementById("colorInput");
+const lineWidthInput = document.getElementById("lineWidthInput");
+const clearBtn = document.getElementById("clearBtn");
+const saveBtn = document.getElementById("saveBtn");
+
+let isDrawing = false;
+let lastX = 0;
+let lastY = 0;
+let currentTool = "pen";
+let currentColor = "#000000";
+let lineWidth = 4;
+
+function resizeCanvas() {
+  const wrap = canvas.parentElement;
+  const dpr = window.devicePixelRatio || 1;
+
+  canvas.width = wrap.clientWidth * dpr;
+  canvas.height = wrap.clientHeight * dpr;
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+}
+
+function getLocalPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+  return {
+    x: clientX - rect.left,
+    y: clientY - rect.top
+  };
+}
+
+function startDraw(e) {
+  e.preventDefault();
+  isDrawing = true;
+
+  const pos = getLocalPos(e);
+  lastX = pos.x;
+  lastY = pos.y;
+
+  ctx.beginPath();
+  ctx.moveTo(lastX, lastY);
+}
+
+function draw(e) {
+  if (!isDrawing) return;
+  e.preventDefault();
+
+  const pos = getLocalPos(e);
+
+  ctx.lineWidth = lineWidth;
+
+  if (currentTool === "pen") {
+    ctx.strokeStyle = currentColor;
+  } else {
+    ctx.strokeStyle = "#ffffff";
+  }
+
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  ctx.lineTo(pos.x, pos.y);
+  ctx.stroke();
+
+  lastX = pos.x;
+  lastY = pos.y;
+}
+
+function stopDraw() {
+  isDrawing = false;
+}
+
+canvas.addEventListener("mousedown", startDraw);
+canvas.addEventListener("mousemove", draw);
+canvas.addEventListener("mouseup", stopDraw);
+canvas.addEventListener("mouseleave", stopDraw);
+
+canvas.addEventListener("touchstart", startDraw, { passive: false });
+canvas.addEventListener("touchmove", draw, { passive: false });
+canvas.addEventListener("touchend", stopDraw);
+
+penBtn.addEventListener("click", () => {
+  currentTool = "pen";
+  canvas.style.cursor = "crosshair";
+});
+
+eraserBtn.addEventListener("click", () => {
+  currentTool = "eraser";
+  canvas.style.cursor = "cell";
+});
+
+colorInput.addEventListener("input", (e) => {
+  currentColor = e.target.value;
+  currentTool = "pen";
+});
+
+lineWidthInput.addEventListener("input", (e) => {
+  lineWidth = e.target.value;
+});
+
+clearBtn.addEventListener("click", () => {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+});
+
+saveBtn.addEventListener("click", () => {
+  const link = document.createElement("a");
+  link.download = "my-drawing.png";
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+});
+
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+</script>
+
+</body>
+</html>

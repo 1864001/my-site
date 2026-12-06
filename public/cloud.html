@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>网盘 - 2904官网</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+:root{
+  --bg:#ffffff;--text:#222;--side:#f3f6fa;--card:#f8f9fc;
+  --primary:#4488ff;--hover:#2b70ee;--border:#ddd;--dropdown:#fff;
+}
+body{background:var(--bg);color:var(--text);transition:0.3s all ease;padding:24px;max-width:900px;margin:0 auto;}
+.back{color:var(--primary);text-decoration:none;margin-bottom:16px;display:inline-block;}
+h1{margin-bottom:16px;}
+.box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin:12px 0;}
+.btn{padding:6px 10px;border:none;border-radius:6px;background:var(--primary);color:#fff;cursor:pointer;margin:3px;}
+.btn:hover{background:var(--hover);}
+.upload-area{margin-bottom:20px;}
+.file-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);}
+</style>
+</head>
+<body>
+<a class="back" href="/">← 返回首页</a>
+<h1>个人网盘</h1>
+<div class="upload-area box">
+  <input type="file" id="fileInput">
+  <button class="btn" onclick="uploadFile()">上传文件</button>
+</div>
+<div id="fileList"></div>
+
+<script>
+(function(){
+  const t = localStorage.getItem('siteTheme') || 'theme-white';
+  document.body.className = t;
+})();
+
+async function loadList(){
+  const res = await fetch("/api/cloud/list", { credentials:"include" });
+  const j = await res.json();
+  const wrap = document.getElementById("fileList");
+  wrap.innerHTML = "";
+  if(!j.ok){ alert(j.msg); return; }
+  if(j.list.length === 0){
+    wrap.innerHTML = "<div class='box'>暂无文件</div>";
+    return;
+  }
+  j.list.forEach(f=>{
+    const div = document.createElement("div");
+    div.className = "file-item";
+    div.innerHTML = `
+      <span>${escapeHtml(f.name)}（${formatSize(f.size)}）</span>
+      <div>
+        <button class="btn" onclick="download('${escapeHtml(f.name)}')">下载</button>
+        <button class="btn" onclick="delFile('${escapeHtml(f.name)}')">删除</button>
+      </div>
+    `;
+    wrap.appendChild(div);
+  })
+}
+
+async function uploadFile(){
+  const fi = document.getElementById("fileInput");
+  if(!fi.files[0]) return alert("先选择文件");
+  const fd = new FormData();
+  fd.append("file", fi.files[0]);
+  const res = await fetch("/api/cloud/upload", {
+    method:"POST",
+    credentials:"include",
+    body:fd
+  });
+  const j = await res.json();
+  if(j.ok){
+    alert("上传成功");
+    fi.value = "";
+    loadList();
+  }else{
+    alert(j.msg);
+  }
+}
+
+function download(name){
+  window.open("/api/cloud/download/" + encodeURIComponent(name));
+}
+
+async function delFile(name){
+  if(!confirm("确定删除？")) return;
+  const res = await fetch("/api/cloud/del", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    credentials:"include",
+    body:JSON.stringify({fname:name})
+  });
+  const j = await res.json();
+  if(j.ok) loadList();
+  else alert(j.msg);
+}
+
+function formatSize(b){
+  if(b < 1024) return b + " B";
+  if(b < 1024*1024) return (b/1024).toFixed(1) + " KB";
+  return (b/(1024*1024)).toFixed(1) + " MB";
+}
+function escapeHtml(str){
+  return String(str).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+}
+loadList();
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>填写问卷</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+:root{
+  --bg:#ffffff;--text:#222;--side:#f3f6fa;--card:#f8f9fc;
+  --primary:#4488ff;--hover:#2b70ee;--border:#ddd;--dropdown:#fff;
+}
+body{background:var(--bg);color:var(--text);transition:0.3s all ease;padding:24px;max-width:900px;margin:0 auto;}
+.back{color:var(--primary);text-decoration:none;margin-bottom:16px;display:inline-block;}
+h1{margin-bottom:16px;}
+.box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin:12px 0;}
+.btn{padding:6px 10px;border:none;border-radius:6px;background:var(--primary);color:#fff;cursor:pointer;margin:3px;}
+.btn:hover{background:var(--hover);}
+.opt-item{margin:6px 0;}
+</style>
+</head>
+<body>
+<a class="back" href="survey.html">← 返回问卷列表</a>
+<div id="main"></div>
+<button class="btn" id="submitBtn" style="display:none" onclick="sendAns()">提交答卷</button>
+
+<script>
+(function(){
+  const t = localStorage.getItem('siteTheme') || 'theme-white';
+  document.body.className = t;
+})();
+const sid = Number(new URLSearchParams(location.search).get("id"));
+let survey = null;
+let userAns = {};
+
+async function load(){
+  const res = await fetch("/api/survey/"+sid, { credentials:"include" });
+  const j = await res.json();
+  if(!j.ok){ alert(j.msg); location.href="survey.html"; return; }
+  survey = j.survey;
+  render();
+}
+function render(){
+  const w = document.getElementById("main");
+  let html = `<h1>${escapeHtml(survey.title)}</h1><p style="opacity:0.7">${escapeHtml(survey.desc||"")}</p>`;
+  survey.questions.forEach((q,qi)=>{
+    html += `<div class="box"><div style="font-weight:bold;margin-bottom:8px">${qi+1}. ${escapeHtml(q.title)}</div>`;
+    q.opts.forEach((o,oi)=>{
+      html += `<div class="opt-item"><label><input type="radio" name="q${qi}" value="${oi}" onchange="userAns[${qi}]=${oi}"> ${escapeHtml(o)}</label></div>`;
+    })
+    html += `</div>`;
+  })
+  w.innerHTML = html;
+  document.getElementById("submitBtn").style.display = "inline-block";
+}
+async function sendAns(){
+  if(Object.keys(userAns).length < survey.questions.length) return alert("所有题目必须选择");
+  const ret = await fetch("/api/survey/submit", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    credentials:"include",
+    body:JSON.stringify({sid, ans:userAns})
+  });
+  const j = await ret.json();
+  if(j.ok){ alert("提交成功！"); location.href="survey.html"; }
+  else alert(j.msg);
+}
+function escapeHtml(str){
+  return String(str).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+}
+load();
+</script>
+</body>
+</html>

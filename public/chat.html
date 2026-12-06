@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>私聊 - 2904官网</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+:root{
+  --bg:#ffffff;--text:#222;--side:#f3f6fa;--card:#f8f9fc;
+  --primary:#4488ff;--hover:#2b70ee;--border:#ddd;--dropdown:#fff;
+}
+body{background:var(--bg);color:var(--text);transition:0.3s all ease;padding:16px;}
+.back{color:var(--primary);text-decoration:none;margin-bottom:12px;display:inline-block;}
+.wrap{display:grid;grid-template-columns:220px 1fr;gap:12px;height:85vh;}
+.user-list{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;overflow-y:auto;}
+.user-item{padding:8px;border-radius:8px;cursor:pointer;margin:4px 0;}
+.user-item:hover{background:var(--side);}
+.user-item.selected{background:var(--primary);color:white;}
+.chat-box{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.msg-area{flex:1;padding:12px;overflow-y:auto;}
+.msg{margin:6px 0;max-width:70%;padding:8px 10px;border-radius:10px;}
+.msg.self{margin-left:auto;background:var(--primary);color:white;}
+.msg.other{background:var(--side);}
+.input-bar{display:flex;gap:8px;padding:12px;border-top:1px solid var(--border);}
+input[type="text"]{flex:1;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);}
+.btn{padding:8px 12px;border:none;border-radius:8px;background:var(--primary);color:#fff;cursor:pointer;}
+.btn:hover{background:var(--hover);}
+.file-link{color:inherit;text-decoration:underline;}
+</style>
+</head>
+<body>
+<a class="back" href="/">← 返回首页</a>
+<div class="wrap">
+  <div class="user-list" id="userListBox"></div>
+  <div class="chat-box">
+    <div class="msg-area" id="msgBox"></div>
+    <div class="input-bar">
+      <input id="txtInput" placeholder="输入文字消息">
+      <input type="file" id="fileSel">
+      <button class="btn" onclick="sendText()">发送文字</button>
+      <button class="btn" onclick="sendFile()">发送文件</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const t = localStorage.getItem('siteTheme') || 'theme-white';
+  document.body.className = t;
+})();
+
+let targetUser = '';
+let myName = '';
+
+async function loadUserList() {
+  const res = await fetch('/api/user/list', { credentials: 'include' });
+  const j = await res.json();
+  if (!j.ok) return alert(j.msg);
+  const infoRes = await fetch('/api/user/info', { credentials: 'include' });
+  const info = await infoRes.json();
+  myName = info.user.username;
+
+  const box = document.getElementById('userListBox');
+  box.innerHTML = '';
+  j.list.forEach(u => {
+    if (u.username === myName) return;
+    const div = document.createElement('div');
+    div.className = 'user-item';
+    div.innerText = u.username;
+    div.onclick = () => {
+      document.querySelectorAll('.user-item').forEach(x => x.classList.remove('selected'));
+      div.classList.add('selected');
+      targetUser = u.username;
+      loadMsg();
+    };
+    box.appendChild(div);
+  })
+}
+
+async function loadMsg() {
+  if (!targetUser) return;
+  const res = await fetch(`/api/chat/msgs?to=${encodeURIComponent(targetUser)}`, { credentials: 'include' });
+  const j = await res.json();
+  const box = document.getElementById('msgBox');
+  box.innerHTML = '';
+  j.msgs.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'msg ' + (m.from === myName ? 'self' : 'other');
+    if (m.type === 'text') {
+      div.innerText = m.text;
+    } else if (m.type === 'file') {
+      const a = document.createElement('a');
+      a.className = 'file-link';
+      a.innerText = '[文件] ' + m.origName;
+      a.href = `/api/chat/download?other=${encodeURIComponent(m.from === myName ? targetUser : m.from)}&fname=${encodeURIComponent(m.fname)}`;
+      a.target = '_blank';
+      div.appendChild(a);
+    }
+    box.appendChild(div);
+  })
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendText() {
+  if (!targetUser) return alert('先选择聊天对象');
+  const txt = document.getElementById('txtInput').value.trim();
+  if (!txt) return;
+  await fetch('/api/chat/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ to: targetUser, text: txt })
+  });
+  document.getElementById('txtInput').value = '';
+  loadMsg();
+}
+
+async function sendFile() {
+  if (!targetUser) return alert('先选择聊天对象');
+  const fi = document.getElementById('fileSel');
+  if (!fi.files[0]) return alert('选择文件');
+  const fd = new FormData();
+  fd.append('to', targetUser);
+  fd.append('file', fi.files[0]);
+  await fetch('/api/chat/uploadfile', {
+    method: 'POST',
+    credentials: 'include',
+    body: fd
+  });
+  fi.value = '';
+  loadMsg();
+}
+
+loadUserList();
+setInterval(() => { if (targetUser) loadMsg(); }, 1200);
+</script>
+</body>
+</html>

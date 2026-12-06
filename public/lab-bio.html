@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>生物模拟实验室</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+:root{
+  --bg:#ffffff;
+  --text:#222222;
+  --side:#f3f6fa;
+  --card:#f8f9fc;
+  --primary:#4488ff;
+  --hover:#2b70ee;
+  --success:#28c940;
+  --danger:#ff5555;
+}
+body{
+  background: var(--bg);
+  color: var(--text);
+  padding:20px;
+  max-width:1100px;
+  margin:0 auto;
+}
+.back{
+  color:var(--primary);
+  font-size:18px;
+  cursor:pointer;
+  margin-bottom:16px;
+  display:inline-block;
+}
+h1{
+  text-align:center;
+  margin-bottom:16px;
+}
+.container{
+  display:grid;
+  grid-template-columns: 240px 1fr;
+  gap:16px;
+}
+@media (max-width:768px){
+  .container{ grid-template-columns: 1fr; }
+}
+.menu{
+  background:var(--card);
+  border-radius:14px;
+  padding:16px;
+  overflow-y:auto;
+  max-height:85vh;
+}
+.menu h3{
+  margin-bottom:10px;
+  font-size:16px;
+  color:var(--primary);
+}
+.menu button{
+  display:block;
+  width:100%;
+  border:none;
+  background:transparent;
+  text-align:left;
+  padding:8px 10px;
+  border-radius:8px;
+  cursor:pointer;
+  margin:4px 0;
+  font-size:15px;
+}
+.menu button:hover, .menu button.active{
+  background:var(--side);
+  color:var(--primary);
+}
+.lab-box{
+  background:var(--card);
+  border-radius:14px;
+  padding:16px;
+}
+canvas{
+  width:100%;
+  border:1px solid #ddd;
+  border-radius:10px;
+  background:#fff;
+}
+.ctrl-row{
+  margin-top:14px;
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  align-items:center;
+}
+.ctrl-row button{
+  padding:9px 14px;
+  border:none;
+  border-radius:8px;
+  background:var(--primary);
+  color:white;
+  cursor:pointer;
+}
+.ctrl-row button:hover{
+  background:var(--hover);
+}
+.ctrl-row input[type="range"]{
+  width:180px;
+}
+.info{
+  margin-top:12px;
+  padding:10px;
+  background:var(--side);
+  border-radius:10px;
+  font-size:15px;
+}
+.hint-empty{
+  text-align:center;
+  padding:60px 0;
+  color:#888;
+  font-size:18px;
+}
+</style>
+</head>
+<body>
+<div class="back" onclick="history.back()">← 返回首页</div>
+<h1>生物模拟实验室</h1>
+<div class="container">
+  <div class="menu">
+    <h3>细胞基础</h3>
+    <button data-exp="plasmolysis">质壁分离 & 复原</button>
+    <button data-exp="osmosis">渗透作用</button>
+    <button data-exp="mitosis">细胞有丝分裂</button>
+
+    <h3>代谢</h3>
+    <button data-exp="photosyn">光合作用</button>
+    <button data-exp="respiration">有氧呼吸</button>
+    <button data-exp="enzyme">酶高效性实验</button>
+
+    <h3>遗传 & 分子</h3>
+    <button data-exp="dnarep">DNA 半保留复制</button>
+    <button data-exp="mendel">孟德尔杂交模拟</button>
+
+    <h3>调节</h3>
+    <button data-exp="nerve">神经纤维冲动传导</button>
+    <button data-exp="paramecium">草履虫伸缩泡</button>
+  </div>
+  <div class="lab-box">
+    <div id="placeholder" class="hint-empty">请在左侧选择一个生物实验</div>
+    <canvas id="cvs" style="display:none;"></canvas>
+    <div class="ctrl-row" id="ctrls"></div>
+    <div class="info" id="info"></div>
+  </div>
+</div>
+
+<script>
+const cvs = document.getElementById("cvs");
+const ctx = cvs.getContext("2d");
+const placeholder = document.getElementById("placeholder");
+const ctrls = document.getElementById("ctrls");
+const infoBox = document.getElementById("info");
+let animId = null;
+let expState = null;
+let running = false;
+
+const experiments = {
+  plasmolysis:{
+    title:"质壁分离与复原",
+    desc:"成熟植物细胞；高渗溶液失水发生质壁分离，清水吸水复原。原生质层伸缩性大于细胞壁。",
+    reset(){
+      return { t:0, shrink:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      const cx = w/2, cy = h/2;
+      const outerR = 90;
+      const innerR = 90 - s.shrink * 0.58;
+      ctx.strokeStyle="#6b9944";
+      ctx.lineWidth=4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.fillStyle="#e8aacc";
+      ctx.globalAlpha = 0.75;
+      ctx.beginPath();
+      ctx.arc(cx, cy, innerR, 0, Math.PI*2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle="#773355";
+      ctx.beginPath();
+      ctx.arc(cx, cy, innerR * 0.42, 0, Math.PI*2);
+      ctx.fill();
+      infoBox.innerText = `质壁分离程度：${(s.shrink*100).toFixed(0)}%`;
+    },
+    makeUI(){
+      return `<button id="hyper">滴加高渗溶液</button><button id="water">滴加清水复原</button><button id="rst">重置细胞</button>`;
+    },
+    bindUI(s){
+      document.getElementById("hyper").onclick = ()=> running = true;
+      document.getElementById("water").onclick = ()=>{ running = true; s.rev = true; };
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.plasmolysis.reset(); running = false; };
+    },
+    tick(s){
+      if(!running) return;
+      if(s.rev){
+        s.shrink = Math.max(0, s.shrink - 0.018);
+        if(s.shrink <= 0) { running = false; s.rev = false; }
+      }else{
+        s.shrink = Math.min(1, s.shrink + 0.014);
+        if(s.shrink >= 1) running = false;
+      }
+    }
+  },
+  osmosis:{
+    title:"渗透作用",
+    desc:"半透膜允许小分子通过；水分子从水势高一侧向水势低一侧移动。",
+    reset(){
+      return { t:0, level:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle="#333"; ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.moveTo(100, h-220);
+      ctx.lineTo(100, h-70);
+      ctx.lineTo(320, h-70);
+      ctx.lineTo(320, h-220);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(210, h-220);
+      ctx.lineTo(210, h-70);
+      ctx.stroke();
+      ctx.fillStyle="#99ccff";
+      ctx.fillRect(102, h-120, 106, 48);
+      ctx.fillStyle="#dd99bb";
+      ctx.fillRect(212, h - (120 - s.level), 106, 48 + s.level);
+      ctx.fillStyle="#777";
+      ctx.fillRect(206, h-220, 8, 150);
+      infoBox.innerText = `右侧液面升高：${s.level.toFixed(1)} px；水分子不断跨膜扩散`;
+    },
+    makeUI(){
+      return `<button id="start">启动渗透</button><button id="rst">重置装置</button>`;
+    },
+    bindUI(s){
+      document.getElementById("start").onclick = ()=> running = true;
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.osmosis.reset(); running = false; };
+    },
+    tick(s){
+      if(!running) return;
+      s.level = Math.min(60, s.level + 0.12);
+      if(s.level >= 60) running = false;
+    }
+  },
+  mitosis:{
+    title:"有丝分裂",
+    desc:"间期 → 前期 → 中期 → 后期 → 末期；染色体均分，子细胞遗传物质相同。",
+    reset(){
+      return { phase:0, t:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      const cx = w/2, cy = h/2;
+      const names = ["间期","前期","中期","后期","末期"];
+      ctx.fillStyle="#222";
+      ctx.font="18px system-ui";
+      ctx.fillText("阶段：" + names[s.phase], 30, 36);
+      if(s.phase === 0){
+        ctx.fillStyle="#ddddff";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 85, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle="#554477";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 45, 0, Math.PI*2);
+        ctx.fill();
+      }else if(s.phase === 1){
+        ctx.beginPath();
+        ctx.arc(cx, cy, 85, 0, Math.PI*2);
+        ctx.stroke();
+        ctx.fillStyle="#883333";
+        for(let i=0;i<4;i++){
+          const ang = Math.PI * i / 2 + s.t * 0.002;
+          ctx.beginPath();
+          ctx.ellipse(cx + Math.cos(ang)*42, cy + Math.sin(ang)*42, 14, 28, ang, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }else if(s.phase === 2){
+        ctx.beginPath();
+        ctx.arc(cx, cy, 85, 0, Math.PI*2);
+        ctx.stroke();
+        ctx.fillStyle="#883333";
+        for(let i=0;i<4;i++){
+          ctx.beginPath();
+          ctx.ellipse(cx - 30 + i*20, cy, 12, 26, 0, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }else if(s.phase === 3){
+        ctx.beginPath();
+        ctx.arc(cx, cy, 85, 0, Math.PI*2);
+        ctx.stroke();
+        ctx.fillStyle="#883333";
+        for(let i=0;i<4;i++){
+          ctx.beginPath();
+          ctx.ellipse(cx - 65 + i*18, cy - 32, 10, 22, 0, 0, Math.PI*2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(cx - 65 + i*18, cy + 32, 10, 22, 0, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }else if(s.phase === 4){
+        ctx.beginPath();
+        ctx.arc(cx-42, cy, 62, 0, Math.PI*2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx+42, cy, 62, 0, Math.PI*2);
+        ctx.stroke();
+      }
+      infoBox.innerText = "有丝分裂，保证亲子代细胞染色体数目稳定";
+    },
+    makeUI(){
+      return `<button id="next">下一时期</button><button id="rst">回到间期</button>`;
+    },
+    bindUI(s){
+      document.getElementById("next").onclick = ()=>{ s.phase = (s.phase + 1) % 5; };
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.mitosis.reset(); };
+    }
+  },
+  photosyn:{
+    title:"光合作用",
+    desc:"光反应在类囊体；暗反应在叶绿体基质；固定 CO₂，制造糖类。",
+    reset(){
+      return { run:false, sugar:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle="#77bb77";
+      ctx.beginPath();
+      ctx.ellipse(w/2, h/2, 110, 70, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.strokeStyle="#337733";
+      ctx.lineWidth=2;
+      for(let i=0;i<7;i++){
+        ctx.beginPath();
+        ctx.moveTo(w/2 - 90, h/2 - 35 + i*11);
+        ctx.lineTo(w/2 + 90, h/2 - 35 + i*11);
+        ctx.stroke();
+      }
+      if(s.run){
+        s.sugar = Math.min(100, s.sugar + 0.07);
+        ctx.fillStyle="#ffdd22";
+        for(let i=0;i<5;i++){
+          const a = Date.now() / 120 + i;
+          ctx.beginPath();
+          ctx.arc(80 + i*30, 70 + Math.sin(a)*18, 7, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }
+      infoBox.innerText = `光合产物积累：${s.sugar.toFixed(0)}%；光能 → 活跃化学能 → 稳定化学能`;
+    },
+    makeUI(){
+      return `<button id="light">开启光照</button><button id="off">关闭光照</button><button id="rst">清零</button>`;
+    },
+    bindUI(s){
+      document.getElementById("light").onclick = ()=> running = s.run = true;
+      document.getElementById("off").onclick = ()=> running = s.run = false;
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.photosyn.reset(); };
+    }
+  },
+  respiration:{
+    title:"有氧呼吸",
+    desc:"细胞质基质（糖酵解）→ 线粒体基质 → 线粒体内膜；彻底分解葡萄糖，释放大量 ATP。",
+    reset(){
+      return { run:false, atp:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle="#884422";
+      ctx.lineWidth=3;
+      ctx.beginPath();
+      ctx.ellipse(w/2, h/2, 100, 62, 0, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(w/2, h/2, 76, 44, 0, 0, Math.PI*2);
+      ctx.stroke();
+      for(let i=0;i<6;i++){
+        ctx.beginPath();
+        ctx.moveTo(w/2 - 60 + i*22, h/2 - 36);
+        ctx.bezierCurveTo(w/2 - 50 + i*22, h/2, w/2 - 30 + i*22, h/2, w/2 - 20 + i*22, h/2 + 36);
+        ctx.stroke();
+      }
+      if(s.run){
+        s.atp = Math.min(120, s.atp + 0.09);
+        ctx.fillStyle="#ffaa22";
+        for(let i=0;i<4;i++){
+          const a = Date.now() / 150 + i;
+          ctx.beginPath();
+          ctx.arc(w/2 + Math.cos(a)*35, h/2 + Math.sin(a)*22, 6, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }
+      infoBox.innerText = `生成 ATP：${s.atp.toFixed(0)}；C₆H₁₂O₆ + 6O₂ + 6H₂O → 6CO₂ + 12H₂O + 能量`;
+    },
+    makeUI(){
+      return `<button id="start">启动有氧呼吸</button><button id="stop">停止</button><button id="rst">重置</button>`;
+    },
+    bindUI(s){
+      document.getElementById("start").onclick = ()=> running = s.run = true;
+      document.getElementById("stop").onclick = ()=> running = s.run = false;
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.respiration.reset(); };
+    }
+  },
+  enzyme:{
+    title:"酶高效性",
+    desc:"过氧化氢酶 vs Fe³⁺；酶降低活化能效果远强于无机催化剂。",
+    reset(){
+      return { t:0, cat:0, fe:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle="#333"; ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.moveTo(110, h-200);
+      ctx.lineTo(90, h-80);
+      ctx.lineTo(190, h-80);
+      ctx.lineTo(170, h-200);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(310, h-200);
+      ctx.lineTo(290, h-80);
+      ctx.lineTo(390, h-80);
+      ctx.lineTo(370, h-200);
+      ctx.stroke();
+      ctx.fillStyle="#aaddff";
+      ctx.fillRect(94, h-130, 72, 42);
+      ctx.fillRect(294, h-130, 72, 42);
+      if(s.run){
+        s.cat = Math.min(100, s.cat + 0.21);
+        s.fe = Math.min(100, s.fe + 0.055);
+        ctx.fillStyle="#ffffff";
+        for(let i=0;i<Math.floor(s.cat/6);i++){
+          ctx.beginPath();
+          ctx.arc(130 + Math.sin(i)*12, h - 90 - ((Date.now()/60 + i*7) % 70), 5, 0, Math.PI*2);
+          ctx.fill();
+        }
+        for(let i=0;i<Math.floor(s.fe/12);i++){
+          ctx.beginPath();
+          ctx.arc(330 + Math.sin(i)*12, h - 90 - ((Date.now()/75 + i*7) % 70), 5, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle="#222";
+      ctx.font="15px system-ui";
+      ctx.fillText("过氧化氢酶", 100, h-210);
+      ctx.fillText("Fe³⁺", 300, h-210);
+      infoBox.innerText = `酶组分解进度：${s.cat.toFixed(0)}%，无机催化：${s.fe.toFixed(0)}%，酶具有高效性`;
+    },
+    makeUI(){
+      return `<button id="go">加入催化剂</button><button id="rst">重置试管</button>`;
+    },
+    bindUI(s){
+      document.getElementById("go").onclick = ()=> running = s.run = true;
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.enzyme.reset(); };
+    }
+  },
+  dnarep:{
+    title:"DNA 半保留复制",
+    desc:"新 DNA 分子各保留一条母链；半保留复制。",
+    reset(){
+      return { step:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      const cx = w/2;
+      ctx.fillStyle="#3366bb";
+      if(s.step === 0){
+        for(let i=0;i<6;i++){
+          ctx.beginPath();
+          ctx.ellipse(cx, 80 + i*36, 90, 14, 0, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }else if(s.step === 1){
+        ctx.fillStyle="#3366bb";
+        for(let i=0;i<6;i++){
+          ctx.beginPath();
+          ctx.ellipse(cx - 70, 80 + i*36, 70, 12, 0, 0, Math.PI*2);
+          ctx.fill();
+        }
+        ctx.fillStyle="#bb4444";
+        for(let i=0;i<6;i++){
+          ctx.beginPath();
+          ctx.ellipse(cx + 70, 80 + i*36, 70, 12, 0, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }else if(s.step === 2){
+        ctx.fillStyle="#3366bb";
+        for(let i=0;i<6;i++){
+          ctx.beginPath();
+          ctx.ellipse(cx - 110, 80 + i*36, 55, 10, 0, 0, Math.PI*2);
+          ctx.fill();
+        }
+        ctx.fillStyle="#bb4444";
+        for(let i=0;i<6;i++){
+          ctx.beginPath();
+          ctx.ellipse(cx - 50, 80 + i*36, 55, 10, 0, 0, Math.PI*2);
+          ctx.fill();
+        }
+        ctx.fillStyle="#3366bb";
+        for(let i=0;i<6;i++){
+          ctx.beginPath();
+          ctx.ellipse(cx + 50, 80 + i*36, 55, 10, 0, 0, Math.PI*2);
+          ctx.fill();
+        }
+        ctx.fillStyle="#bb4444";
+        for(let i=0;i<6;i++){
+          ctx.beginPath();
+          ctx.ellipse(cx + 110, 80 + i*36, 55, 10, 0, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }
+      const st = ["原始双链","解旋 + 子链合成","复制完成（半保留）"];
+      infoBox.innerText = st[s.step];
+    },
+    makeUI(){
+      return `<button id="next">下一步复制</button><button id="rst">回到原始 DNA</button>`;
+    },
+    bindUI(s){
+      document.getElementById("next").onclick = ()=>{ s.step = Math.min(2, s.step + 1); };
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.dnarep.reset(); };
+    }
+  },
+  mendel:{
+    title:"孟德尔一对相对性状",
+    desc:"Aa × Aa；基因型比例 AA:Aa:aa = 1:2:1，表现型显:隐 = 3:1。",
+    reset(){
+      return { run:false, aa:0, aA:0, AA:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle="#333";
+      ctx.font="16px system-ui";
+      ctx.fillText("亲本：Aa × Aa，随机产生子代", 40, 42);
+      if(s.run){
+        const r = Math.random();
+        if(r < 0.25) s.AA++;
+        else if(r < 0.75) s.aA++;
+        else s.aa++;
+      }
+      ctx.fillStyle="#227722";
+      ctx.fillText(`AA：${s.AA}`, 60, 90);
+      ctx.fillText(`Aa：${s.aA}`, 160, 90);
+      ctx.fillStyle="#993333";
+      ctx.fillText(`aa：${s.aa}`, 280, 90);
+      const total = s.AA + s.aA + s.aa;
+      if(total > 0){
+        const dom = ((s.AA + s.aA) / total * 100).toFixed(1);
+        const rec = (s.aa / total * 100).toFixed(1);
+        infoBox.innerText = `总数 ${total}；显性 ${dom}%，隐性 ${rec}%，趋近 3:1`;
+      }else{
+        infoBox.innerText = "开始随机产生子代，统计性状分离";
+      }
+    },
+    makeUI(){
+      return `<button id="once">生成一个子代</button><button id="batch">批量生成 50</button><button id="rst">清空统计</button>`;
+    },
+    bindUI(s){
+      document.getElementById("once").onclick = ()=> s.run = true;
+      document.getElementById("batch").onclick = ()=>{ for(let k=0;k<50;k++){ const r=Math.random(); if(r<0.25)s.AA++; else if(r<0.75)s.aA++; else s.aa++; } };
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.mendel.reset(); };
+    }
+  },
+  nerve:{
+    title:"神经纤维兴奋传导",
+    desc:"静息电位外正内负；受刺激产生动作电位，双向传导。",
+    reset(){
+      return { t:0, pos:-120 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle="#555";
+      ctx.lineWidth=6;
+      ctx.beginPath();
+      ctx.moveTo(60, h/2);
+      ctx.lineTo(w-60, h/2);
+      ctx.stroke();
+      if(s.run){
+        s.pos += 2.2;
+        if(s.pos > w - 40) s.pos = -120;
+      }
+      ctx.fillStyle="#ff4444";
+      ctx.beginPath();
+      ctx.arc(s.pos, h/2, 16, 0, Math.PI*2);
+      ctx.fill();
+      infoBox.innerText = s.run ? "动作电位正在沿神经纤维双向传导" : "点击开始，模拟局部电流";
+    },
+    makeUI(){
+      return `<button id="fire">给予刺激</button><button id="stop">暂停</button><button id="rst">重置</button>`;
+    },
+    bindUI(s){
+      document.getElementById("fire").onclick = ()=> running = s.run = true;
+      document.getElementById("stop").onclick = ()=> running = s.run = false;
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.nerve.reset(); };
+    }
+  },
+  paramecium:{
+    title:"草履虫伸缩泡",
+    desc:"伸缩泡调节渗透压；淡水草履虫不断排出多余水分。",
+    reset(){
+      return { t:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      const cx = w/2, cy = h/2;
+      ctx.fillStyle="#ddccff";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 110, 52, 0, 0, Math.PI*2);
+      ctx.fill();
+      const pulse = Math.sin(Date.now() / 220);
+      ctx.fillStyle="#7744bb";
+      ctx.beginPath();
+      ctx.arc(cx - 46, cy - 22, 9 + pulse * 4, 0, Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx + 46, cy + 22, 9 + pulse * 4, 0, Math.PI*2);
+      ctx.fill();
+      infoBox.innerText = "伸缩泡周期性收缩，排出胞内多余水分，维持渗透压稳定";
+    },
+    makeUI(){
+      return `<button id="rst">刷新</button>`;
+    },
+    bindUI(s){
+      document.getElementById("rst").onclick = ()=>{};
+    }
+  }
+};
+
+let currentExpKey = null;
+
+function selectExperiment(key){
+  cancelAnimationFrame(animId);
+  currentExpKey = key;
+  const exp = experiments[key];
+  expState = exp.reset();
+  running = false;
+  placeholder.style.display = "none";
+  cvs.style.display = "block";
+  cvs.width = 760; cvs.height = 420;
+  ctrls.innerHTML = exp.makeUI(expState);
+  exp.bindUI(expState);
+  infoBox.innerText = exp.desc;
+  renderFrame();
+}
+
+function renderFrame(){
+  if(!currentExpKey) return;
+  const exp = experiments[currentExpKey];
+  if(exp.tick) exp.tick(expState);
+  exp.draw(expState);
+  animId = requestAnimationFrame(renderFrame);
+}
+
+document.querySelectorAll(".menu button").forEach(btn=>{
+  btn.onclick = ()=>{
+    document.querySelectorAll(".menu button").forEach(b=> b.classList.remove("active"));
+    btn.classList.add("active");
+    selectExperiment(btn.dataset.exp);
+  }
+})
+</script>
+</body>
+</html>

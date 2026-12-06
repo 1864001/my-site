@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>新建问卷</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+:root{
+  --bg:#ffffff;--text:#222;--side:#f3f6fa;--card:#f8f9fc;
+  --primary:#4488ff;--hover:#2b70ee;--border:#ddd;--dropdown:#fff;
+}
+body{background:var(--bg);color:var(--text);transition:0.3s all ease;padding:24px;max-width:900px;margin:0 auto;}
+.back{color:var(--primary);text-decoration:none;margin-bottom:16px;display:inline-block;}
+h1{margin-bottom:16px;}
+.box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin:12px 0;}
+input, textarea{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;margin:6px 0;background:var(--bg);color:var(--text);}
+.btn{padding:6px 10px;border:none;border-radius:6px;background:var(--primary);color:#fff;cursor:pointer;margin:3px;}
+.btn:hover{background:var(--hover);}
+</style>
+</head>
+<body>
+<a class="back" href="survey.html">← 返回问卷列表</a>
+<h1>新建问卷</h1>
+<div class="box">
+  <input id="sTitle" placeholder="问卷标题">
+  <textarea id="sDesc" rows="2" placeholder="问卷简介（可选）"></textarea>
+</div>
+<div id="qWrap"></div>
+<button class="btn" onclick="addQ()">添加单选题</button>
+<button class="btn" onclick="submitAll()">创建问卷</button>
+
+<script>
+(function(){
+  const t = localStorage.getItem('siteTheme') || 'theme-white';
+  document.body.className = t;
+})();
+let qList = [];
+function addQ(){
+  const id = Date.now() + Math.random();
+  qList.push({id, title:"", opts:["",""]});
+  render();
+}
+function render(){
+  const w = document.getElementById("qWrap");
+  w.innerHTML = "";
+  qList.forEach((q,idx)=>{
+    const div = document.createElement("div");
+    div.className = "box";
+    let optHtml = "";
+    q.opts.forEach((o,oi)=>{
+      optHtml += `<input value="${escapeHtml(o)}" onchange="qList[${idx}].opts[${oi}]=this.value" placeholder="选项 ${oi+1}">`;
+    })
+    div.innerHTML = `
+      <input value="${escapeHtml(q.title)}" onchange="qList[${idx}].title=this.value" placeholder="题目">
+      ${optHtml}
+      <button class="btn" onclick="addOpt(${idx})">增加选项</button>
+      <button class="btn" onclick="delQ(${idx})">删除此题</button>
+    `;
+    w.appendChild(div);
+  })
+}
+function addOpt(idx){ qList[idx].opts.push(""); render(); }
+function delQ(idx){ qList.splice(idx,1); render(); }
+async function submitAll(){
+  const title = document.getElementById("sTitle").value.trim();
+  const desc = document.getElementById("sDesc").value.trim();
+  const validQs = qList.filter(q=>q.title && q.opts.every(x=>x.trim()));
+  if(!title) return alert("问卷标题不能为空");
+  if(validQs.length === 0) return alert("至少一道有效题目");
+  const ret = await fetch("/api/survey/create", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    credentials:"include",
+    body:JSON.stringify({title, desc, questions:validQs})
+  });
+  const j = await ret.json();
+  if(j.ok){ alert("创建成功"); location.href="survey.html"; }
+  else alert(j.msg);
+}
+function escapeHtml(str){
+  return String(str).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+}
+</script>
+</body>
+</html>

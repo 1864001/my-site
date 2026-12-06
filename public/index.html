@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2904班 官网</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+:root{
+  --bg:#ffffff;
+  --text:#222;
+  --side:#f3f6fa;
+  --card:#f8f9fc;
+  --primary:#4488ff;
+  --hover:#2b70ee;
+  --border:#ddd;
+  --dropdown:#fff;
+}
+/* 7套主题 */
+.theme-white{
+  --bg:#ffffff;--text:#222;--side:#f3f6fa;--card:#f8f9fc;--primary:#4488ff;--hover:#2b70ee;--border:#ddd;--dropdown:#fff;
+}
+.theme-green{
+  --bg:#f0f9f2;--text:#222;--side:#e4f6ea;--card:#f2faf5;--primary:#43a047;--hover:#388e3c;--border:#c6e9d3;--dropdown:#fff;
+}
+.theme-red{
+  --bg:#fff0f2;--text:#222;--side:#ffe4e8;--card:#fff4f6;--primary:#ef5350;--hover:#e53935;--border:#f8c9d0;--dropdown:#fff;
+}
+.theme-yellow{
+  --bg:#fff9e8;--text:#222;--side:#fff2c8;--card:#fffbeb;--primary:#fdd835;--hover:#fbc02d;--border:#f7e2a2;--dropdown:#fff;
+}
+.theme-purple{
+  --bg:#2b2142;--text:#eee;--side:#3b2f58;--card:#382b55;--primary:#ba68c8;--hover:#ab47bc;--border:#503f77;--dropdown:#382b55;
+}
+.theme-dark{
+  --bg:#181818;--text:#eee;--side:#252830;--card:#2c2f38;--primary:#64b5f6;--hover:#42a5f5;--border:#444;--dropdown:#2c2f38;
+}
+.theme-blue{
+  --bg:#edf4ff;--text:#222;--side:#e1ecfc;--card:#f0f6ff;--primary:#4488ff;--hover:#2b70ee;--border:#c9dbf5;--dropdown:#fff;
+}
+
+body{background:var(--bg);color:var(--text);transition:0.3s all ease;}
+header{
+  height:70px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;background:var(--card);border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:99;
+}
+.head-left{display:flex;align-items:center;gap:14px;}
+.banhui{
+  width:48px;height:48px;border-radius:50%;overflow:hidden;background:#ccc;
+}
+.banhui img{width:100%;height:100%;object-fit:cover;}
+.title{font-size:24px;font-weight:bold;}
+.head-right{position:relative;}
+.avatar-sm{width:36px;height:36px;border-radius:50%;object-fit:cover;cursor:pointer;display:none;}
+.login-btn{padding:8px 14px;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;}
+.login-btn:hover{background:var(--hover);}
+.dropdown{
+  position:absolute;right:0;top:44px;background:var(--dropdown);
+  box-shadow:0 2px 12px #00000022;border-radius:8px;min-width:160px;
+  display:none;overflow:hidden;
+}
+.dropdown a{display:block;padding:10px 14px;text-decoration:none;color:var(--text);}
+.dropdown a:hover{background:rgba(128,128,128,0.12);}
+.dropdown.show{display:block;}
+
+.container{display:flex;min-height:calc(100vh - 70px);}
+.left-nav{
+  width:20%;background:var(--side);padding:20px;border-right:1px solid var(--border);
+}
+.right-main{width:80%;padding:24px;}
+.left-nav h3{margin-bottom:16px;}
+.theme-item{
+  display:block;width:100%;padding:10px;margin:6px 0;border:none;border-radius:8px;
+  cursor:pointer;color:#fff;font-weight:500;
+}
+.func-grid{
+  display:grid;grid-template-columns:repeat(auto-fill, minmax(180px, 1fr));gap:12px;
+}
+.func-btn{
+  padding:14px;border:none;border-radius:8px;background:var(--primary);color:#fff;
+  font-size:15px;cursor:pointer;transition:0.2s;
+}
+.func-btn:hover{background:var(--hover);}
+</style>
+</head>
+<body>
+<header>
+  <div class="head-left">
+    <div class="banhui">
+      <img src="/avatar/banhui.png" alt="班徽" onerror="this.src=''">
+    </div>
+    <div class="title">2904班 官网</div>
+  </div>
+  <div class="head-right">
+    <button class="login-btn" id="loginBtn" onclick="location.href='login.html'">登录 / 注册</button>
+    <img class="avatar-sm" id="userAvatar" alt="头像" onclick="toggleDrop()" onerror="this.src='/avatar/default.png'">
+    <div class="dropdown" id="userMenu">
+      <a href="profile.html">个人中心</a>
+      <a href="javascript:changeAvatar()">修改头像</a>
+      <a href="javascript:renameUser()">修改用户名</a>
+      <a href="javascript:changePwd()">修改密码</a>
+      <a href="javascript:logout()">退出登录</a>
+    </div>
+  </div>
+</header>
+<div class="container">
+  <div class="left-nav">
+    <h3>主题切换</h3>
+    <button class="theme-item" style="background:#ffffff;color:#222" onclick="setTheme('theme-white')">纯白</button>
+    <button class="theme-item" style="background:#43a047" onclick="setTheme('theme-green')">清新绿</button>
+    <button class="theme-item" style="background:#ef5350" onclick="setTheme('theme-red')">温柔红</button>
+    <button class="theme-item" style="background:#fdd835;color:#222" onclick="setTheme('theme-yellow')">暖黄</button>
+    <button class="theme-item" style="background:#ba68c8" onclick="setTheme('theme-purple')">暗紫</button>
+    <button class="theme-item" style="background:#181818" onclick="setTheme('theme-dark')">深色</button>
+    <button class="theme-item" style="background:#4488ff" onclick="setTheme('theme-blue')">浅蓝</button>
+  </div>
+  <div class="right-main">
+    <div class="func-grid">
+      <button class="func-btn" onclick="goto('forum.html')">论坛</button>
+      <button class="func-btn" onclick="goto('survey.html')">问卷</button>
+      <button class="func-btn" onclick="goto('cloud.html')">网盘</button>
+      <button class="func-btn" onclick="goto('chat.html')">私聊</button>
+      <button class="func-btn" onclick="goto('match.html')">省实验对对碰</button>
+      <button class="func-btn" onclick="goto('chess.html')">国际象棋</button>
+      <button class="func-btn" onclick="goto('piano.html')">钢琴</button>
+      <button class="func-btn" onclick="goto('guitar.html')">吉他</button>
+      <button class="func-btn" onclick="goto('comfort.html')">心理安慰树洞</button>
+      <button class="func-btn" onclick="goto('calc.html')">计算器</button>
+      <button class="func-btn" onclick="goto('junqi.html')">军棋</button>
+      <button class="func-btn" onclick="goto('gsw.html')">高中古诗文</button>
+      <button class="func-btn" onclick="goto('periodic.html')">元素周期表</button>
+      <button class="func-btn" onclick="goto('en-dictation.html')">Spelling Bee</button>
+      <button class="func-btn" onclick="goto('lab-physics.html')">物理模拟实验室</button>
+      <button class="func-btn" onclick="goto('lab-chem.html')">化学模拟实验室</button>
+      <button class="func-btn" onclick="goto('lab-bio.html')">生物模拟实验室</button>
+      <button class="func-btn" onclick="goto('draw.html')">画板</button>
+      <button class="func-btn" onclick="goto('lianjin.html')">炼金王座·灰狼试炼</button>
+      <button class="func-btn" onclick="goto('xiangqi.html')">中国象棋</button>
+      <button class="func-btn" onclick="goto('go.html')">五子棋</button>
+      <button class="func-btn" onclick="goto('saolei.html')">扫雷</button>
+      <button class="func-btn" onclick="goto('paopaolong.html')">消消乐</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="avatarFile" accept="image/*" style="display:none">
+
+<script>
+let userInfo = null;
+const loginBtn = document.getElementById('loginBtn');
+const userAvatar = document.getElementById('userAvatar');
+const userMenu = document.getElementById('userMenu');
+
+function setTheme(cls){
+  document.body.className = cls;
+  localStorage.setItem('siteTheme', cls);
+}
+(function loadTheme(){
+  const t = localStorage.getItem('siteTheme') || 'theme-white';
+  setTheme(t);
+})();
+
+async function checkUser(){
+  const res = await fetch('/api/user/info', { credentials: 'include' });
+  const json = await res.json();
+  if(json.ok){
+    userInfo = json.user;
+    loginBtn.style.display = 'none';
+    userAvatar.style.display = 'block';
+    userAvatar.src = userInfo.avatar;
+  }else{
+    loginBtn.style.display = 'block';
+    userAvatar.style.display = 'none';
+  }
+}
+function toggleDrop(){
+  userMenu.classList.toggle('show');
+}
+document.addEventListener('click', e=>{
+  if(!e.target.closest('.head-right')) userMenu.classList.remove('show');
+})
+
+function goto(page){
+  location.href = page;
+}
+
+async function logout(){
+  await fetch('/api/logout', { method:'POST', credentials:'include' });
+  userInfo = null;
+  checkUser();
+}
+
+function changeAvatar(){
+  document.getElementById('avatarFile').click();
+}
+document.getElementById('avatarFile').onchange = async function(){
+  const fd = new FormData();
+  fd.append('avatar', this.files[0]);
+  const res = await fetch('/api/user/avatar', { method:'POST', body:fd, credentials:'include' });
+  const ret = await res.json();
+  if(ret.ok){
+    alert('头像更新成功');
+    checkUser();
+  }else alert('上传失败：' + ret.msg);
+}
+
+async function renameUser(){
+  const newName = prompt('输入新用户名');
+  if(!newName) return;
+  const res = await fetch('/api/user/rename', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    credentials:'include',
+    body:JSON.stringify({ newName })
+  });
+  const ret = await res.json();
+  if(ret.ok){
+    alert('改名成功');
+    checkUser();
+  }else alert(ret.msg);
+}
+
+async function changePwd(){
+  const oldPwd = prompt('输入原密码');
+  if(!oldPwd) return;
+  const newPwd = prompt('输入新密码');
+  if(!newPwd) return;
+  const res = await fetch('/api/user/chpass', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    credentials:'include',
+    body:JSON.stringify({ oldPwd, newPwd })
+  });
+  const ret = await res.json();
+  if(ret.ok) alert('密码修改成功');
+  else alert(ret.msg);
+}
+
+checkUser();
+</script>
+</body>
+</html>

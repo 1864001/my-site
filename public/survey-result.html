@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>问卷结果</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+:root{
+  --bg:#ffffff;--text:#222;--side:#f3f6fa;--card:#f8f9fc;
+  --primary:#4488ff;--hover:#2b70ee;--border:#ddd;--dropdown:#fff;
+}
+body{background:var(--bg);color:var(--text);transition:0.3s all ease;padding:24px;max-width:900px;margin:0 auto;}
+.back{color:var(--primary);text-decoration:none;margin-bottom:16px;display:inline-block;}
+h1{margin-bottom:16px;}
+.box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin:12px 0;}
+</style>
+</head>
+<body>
+<a class="back" href="survey.html">← 返回问卷列表</a>
+<div id="main"></div>
+
+<script>
+(function(){
+  const t = localStorage.getItem('siteTheme') || 'theme-white';
+  document.body.className = t;
+})();
+const sid = Number(new URLSearchParams(location.search).get("id"));
+
+async function load(){
+  const res = await fetch("/api/survey/"+sid, { credentials:"include" });
+  const j = await res.json();
+  if(!j.ok){ alert(j.msg); location.href="survey.html"; return; }
+  const s = j.survey;
+  let html = `<h1>${escapeHtml(s.title)}</h1>
+  <p>创建人：${escapeHtml(s.author)}｜总答卷：${s.answers.length}</p>`;
+  s.questions.forEach((q,qi)=>{
+    const cnt = Array(q.opts.length).fill(0);
+    s.answers.forEach(a=>{
+      const v = a.data[qi];
+      if(v !== undefined) cnt[v]++;
+    })
+    html += `<div class="box"><div style="font-weight:bold">${qi+1}. ${escapeHtml(q.title)}</div>`;
+    q.opts.forEach((o,oi)=>{
+      const pct = s.answers.length ? (cnt[oi]/s.answers.length*100).toFixed(1) : 0;
+      html += `<div>${escapeHtml(o)}：${cnt[oi]} 票（${pct}%）</div>`;
+    })
+    html += `</div>`;
+  })
+  document.getElementById("main").innerHTML = html;
+}
+function escapeHtml(str){
+  return String(str).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+}
+load();
+</script>
+</body>
+</html>

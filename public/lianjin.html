@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>炼金王座 · 灰狼试炼</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+:root{
+  --bg:#ffffff;
+  --text:#222;
+  --side:#f3f6fa;
+  --card:#f8f9fc;
+  --primary:#4488ff;
+  --hover:#2b70ee;
+  --border:#ddd;
+  --dropdown:#fff;
+}
+.theme-white{
+  --bg:#ffffff;--text:#222;--side:#f3f6fa;--card:#f8f9fc;--primary:#4488ff;--hover:#2b70ee;--border:#ddd;--dropdown:#fff;
+}
+.theme-dark{
+  --bg:#161b26;--text:#e9eef5;--side:#1c2230;--card:#212836;--primary:#58a6ff;--hover:#3989e8;--border:#303846;--dropdown:#212836;
+}
+.theme-green{
+  --bg:#f2faf5;--text:#183b2c;--side:#e2f4ec;--card:#eaf7f1;--primary:#24a368;--hover:#19804f;--border:#b9ddcb;--dropdown:#fff;
+}
+.theme-purple{
+  --bg:#f7f4fc;--text:#2e2442;--side:#ede6f8;--card:#f0ebfa;--primary:#8b5cf6;--hover:#6d3fe0;--border:#d9cff0;--dropdown:#fff;
+}
+.theme-sand{
+  --bg:#fcf8ef;--text:#4b3c27;--side:#f7eedb;--card:#f9f2e3;--primary:#c48b3d;--hover:#a5702b;--border:#e4d4b3;--dropdown:#fff;
+}
+.theme-rose{
+  --bg:#fdf3f6;--text:#44202c;--side:#f9e5ec;--card:#fbeaf0;--primary:#e05b82;--hover:#c73c66;--border:#f2c9d6;--dropdown:#fff;
+}
+.theme-ocean{
+  --bg:#f0f7fc;--text:#19364e;--side:#e0effa;--card:#e8f3fb;--primary:#2384c6;--hover:#17679e;--border:#b6d7ec;--dropdown:#fff;
+}
+
+body{
+  background: var(--bg);
+  color: var(--text);
+  padding: 0;
+}
+.nav-bar{
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+  display:flex;
+  align-items:center;
+  gap:16px;
+}
+.nav-bar a{
+  color: var(--primary);
+  text-decoration:none;
+  font-weight:500;
+}
+.nav-bar a:hover{
+  color: var(--hover);
+}
+.nav-title{
+  font-size:18px;
+  font-weight:bold;
+  margin-right:auto;
+}
+.wrap{
+  padding:16px 12px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+#container{
+  max-width:920px;
+  width:100%;
+  margin:0 auto;
+}
+h1{
+  text-align:center;
+  font-size:22px;
+  margin:8px 0;
+  color:var(--primary);
+}
+.info-bar{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  margin-bottom:10px
+}
+button{
+  padding:6px 12px;
+  font-size:15px;
+  border:1px solid var(--border);
+  border-radius:6px;
+  background:var(--card);
+  color:var(--text);
+  cursor:pointer;
+  transition:0.15s;
+}
+button:hover{
+  border-color:var(--primary);
+  color:var(--primary);
+}
+#msg{
+  font-size:17px;
+  color:#ffbb33;
+  min-height:24px;
+  text-align:center
+}
+canvas{
+  border:2px solid var(--border);
+  background:var(--side);
+  border-radius:8px;
+  display:block;
+  margin:0 auto;
+  max-width:100%;
+}
+.rule-box{
+  margin-top:12px;
+  background:var(--card);
+  border:1px solid var(--border);
+  padding:12px;
+  border-radius:8px;
+  font-size:14px;
+  line-height:1.5
+}
+</style>
+</head>
+<body>
+<div class="nav-bar">
+  <span class="nav-title">2904 班官网</span>
+  <a href="/">首页</a>
+  <a href="/tools">工具集</a>
+  <a href="/games">游戏</a>
+  <a href="javascript:switchTheme()">切换主题</a>
+</div>
+<div class="wrap">
+  <div id="container">
+    <h1>炼金王座 · 灰狼试炼</h1>
+    <div class="info-bar">
+      <button id="restartBtn">重新开局</button>
+      <button id="ruleBtn">查看规则</button>
+      <div id="msg">轮到玩家行动（白方）</div>
+    </div>
+    <canvas id="board" width="720" height="820"></canvas>
+    <div class="rule-box" id="ruleBox" style="display:none">
+      <b>棋子与规则：</b><br>
+      👑国王、🐺灰狼、🦅老鹰、🐉冷龙、🟡铜粒<br>
+      🤴经过救赎的国王、💧矿泉浴、🐔公鸡<br>
+      • 所有棋子只能斜着走；老鹰斜走不限格，其余一次斜走1格<br>
+      • 合成方式：吃子触发合成<br>
+      • 国王逐个吃掉3灰狼 → 救赎国王；老鹰吃掉冷龙 → 矿泉浴<br>
+      • 救赎国王吃掉矿泉浴 → 公鸡<br>
+      • 公鸡走到中心红格，生成红龙血，本方胜利<br>
+      • 矿泉浴、公鸡：不可吃子、不可被吃<br>
+      • 铜粒仅可吃灰狼，铜粒互吃会同归于尽
+    </div>
+  </div>
+</div>
+
+<script>
+const themeList = ["theme-white","theme-dark","theme-green","theme-purple","theme-sand","theme-rose","theme-ocean"];
+function getCurrentTheme(){
+  for(const t of themeList) if(document.body.classList.contains(t)) return t;
+  return "theme-white";
+}
+function switchTheme(){
+  let idx = themeList.indexOf(getCurrentTheme());
+  idx = (idx + 1) % themeList.length;
+  document.body.className = "";
+  document.body.classList.add(themeList[idx]);
+  localStorage.setItem("site-theme", themeList[idx]);
+}
+(function loadTheme(){
+  const saved = localStorage.getItem("site-theme");
+  if(saved && themeList.includes(saved)) document.body.classList.add(saved);
+  else document.body.classList.add("theme-white");
+})();
+
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const restartBtn = document.getElementById('restartBtn');
+const ruleBtn = document.getElementById('ruleBtn');
+const ruleBox = document.getElementById('ruleBox');
+const msgEl = document.getElementById('msg');
+
+// 棋子类型常量
+const PIECE = {
+  EMPTY:0,
+  KING:1,
+  WOLF:2,
+  EAGLE:3,
+  DRAGON:4,
+  COPPER:5,
+  SAVED_KING:6,
+  SPA:7,
+  ROOSTER:8
+}
+const pieceName = {
+  0:'',1:'国王',2:'灰狼',3:'老鹰',4:'冷龙',5:'铜粒',6:'救赎国王',7:'矿泉浴',8:'公鸡'
+}
+const pieceEmoji = {
+  1:'👑',2:'🐺',3:'🦅',4:'🐉',5:'🟡',6:'🤴',7:'💧',8:'🐔'
+}
+// 阵营：0玩家(白)，1AI(黑)
+let turn = 0;
+let gameOver = false;
+let selected = null; // {r,c}
+let grid = [];
+// 棋盘点位布局（菱形三角网格，和你手绘一致）
+const points = [
+  [ {r:0,c:3,type:PIECE.KING,side:0}, {r:0,c:4,type:PIECE.KING,side:1} ],
+  [ {r:1,c:2,type:PIECE.EAGLE,side:0}, {r:1,c:4,type:PIECE.EAGLE,side:1} ],
+  [ {r:2,c:1,type:PIECE.WOLF,side:0}, {r:2,c:3,type:PIECE.WOLF,side:0}, {r:2,c:5,type:PIECE.WOLF,side:0},
+    {r:2,c:2,type:PIECE.WOLF,side:1}, {r:2,c:4,type:PIECE.WOLF,side:1}, {r:2,c:6,type:PIECE.WOLF,side:1}],
+  [ {r:3,c:0,type:PIECE.DRAGON,side:0}, {r:3,c:2,type:PIECE.COPPER,side:0}, {r:3,c:4,type:PIECE.COPPER,side:0}, {r:3,c:6,type:PIECE.DRAGON,side:0},
+    {r:3,c:1,type:PIECE.DRAGON,side:1}, {r:3,c:3,type:PIECE.COPPER,side:1}, {r:3,c:5,type:PIECE.COPPER,side:1}, {r:3,c:7,type:PIECE.DRAGON,side:1}],
+  [ {r:4,c:0,type:PIECE.EMPTY}, {r:4,c:2,type:PIECE.EMPTY}, {r:4,c:3,type:PIECE.EMPTY}, {r:4,c:4,type:PIECE.EMPTY}, {r:4,c:6,type:PIECE.EMPTY}, {r:4,c:7,type:PIECE.EMPTY} ],
+  [ {r:5,c:0,type:PIECE.DRAGON,side:0}, {r:5,c:2,type:PIECE.COPPER,side:0}, {r:5,c:4,type:PIECE.COPPER,side:0}, {r:5,c:6,type:PIECE.DRAGON,side:0},
+    {r:5,c:1,type:PIECE.DRAGON,side:1}, {r:5,c:3,type:PIECE.COPPER,side:1}, {r:5,c:5,type:PIECE.COPPER,side:1}, {r:5,c:7,type:PIECE.DRAGON,side:1}],
+  [ {r:6,c:1,type:PIECE.WOLF,side:0}, {r:6,c:3,type:PIECE.WOLF,side:0}, {r:6,c:5,type:PIECE.WOLF,side:0},
+    {r:6,c:2,type:PIECE.WOLF,side:1}, {r:6,c:4,type:PIECE.WOLF,side:1}, {r:6,c:6,type:PIECE.WOLF,side:1}],
+  [ {r:7,c:2,type:PIECE.EAGLE,side:0}, {r:7,c:4,type:PIECE.EAGLE,side:1} ],
+  [ {r:8,c:3,type:PIECE.KING,side:0}, {r:8,c:4,type:PIECE.KING,side:1} ]
+];
+const centerR = 4, centerC = 3; // 中心红格
+const cellSize = 80;
+const offsetX = 60, offsetY = 40;
+
+// 初始化棋盘
+function initBoard(){
+  grid = [];
+  for(let r=0;r<9;r++){
+    grid[r] = [];
+    for(let c=0;c<8;c++){
+      grid[r][c] = {type:PIECE.EMPTY,side:-1,kingEatWolf:0};
+    }
+  }
+  for(let row of points){
+    for(let p of row){
+      grid[p.r][p.c] = {type:p.type,side:p.side,kingEatWolf:0};
+    }
+  }
+  turn = 0;
+  gameOver = false;
+  selected = null;
+  setMsg("轮到玩家行动（白方）");
+  draw();
+}
+
+// 绘制
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  // 画网格连线
+  ctx.strokeStyle="var(--border)";ctx.lineWidth=1.5;
+  // 遍历所有格子画圆+连线
+  for(let r=0;r<9;r++){
+    for(let c=0;c<8;c++){
+      const px = offsetX + c*cellSize;
+      const py = offsetY + r*cellSize;
+      // 中心红格
+      if(r===centerR && c===centerC){
+        ctx.fillStyle="#dd3333";
+        ctx.beginPath();ctx.arc(px,py,26,0,Math.PI*2);ctx.fill();
+      }else{
+        ctx.fillStyle="var(--card)";
+        ctx.beginPath();ctx.arc(px,py,24,0,Math.PI*2);ctx.fill();
+      }
+      ctx.strokeStyle="var(--border)";
+      ctx.beginPath();ctx.arc(px,py,24,0,Math.PI*2);ctx.stroke();
+      const piece = grid[r][c];
+      if(piece.type!==PIECE.EMPTY){
+        ctx.font="28px sans-serif";
+        ctx.textAlign="center";
+        ctx.textBaseline="middle";
+        // 阵营标记
+        ctx.fillStyle = piece.side===0 ? "#fff":"#ffdd44";
+        ctx.fillText(pieceEmoji[piece.type], px, py);
+      }
+    }
+  }
+  // 选中高亮
+  if(selected){
+    const px = offsetX + selected.c*cellSize;
+    const py = offsetY + selected.r*cellSize;
+    ctx.strokeStyle="#00ff88";ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(px,py,30,0,Math.PI*2);ctx.stroke();
+  }
+}
+
+// 判断是否斜向移动（斜走）
+function isDiagonal(r1,c1,r2,c2){
+  return Math.abs(r1-r2) === Math.abs(c1-c2);
+}
+// 检查能否移动（已修复：救赎国王可以吃矿泉浴）
+function canMove(fromR,fromC,toR,toC){
+  const fp = grid[fromR][fromC];
+  const tp = grid[toR][toC];
+  if(!isDiagonal(fromR,fromC,toR,toC)) return false;
+  const dr = Math.abs(fromR-toR);
+  // 老鹰可以斜走多格，其他只能1格
+  if(fp.type!==PIECE.EAGLE && dr>1) return false;
+  // 老鹰长走：中间不能有棋子阻挡
+  if(fp.type === PIECE.EAGLE && dr>1){
+    const stepR = toR>fromR ? 1:-1;
+    const stepC = toC>fromC ? 1:-1;
+    let cr=fromR+stepR, cc=fromC+stepC;
+    while(cr!==toR){
+      if(grid[cr][cc].type!==PIECE.EMPTY) return false;
+      cr+=stepR;cc+=stepC;
+    }
+  }
+  // 矿泉浴、公鸡不可吃子，救赎国王移出限制列表
+  const untouch = [PIECE.SPA,PIECE.ROOSTER];
+  if(untouch.includes(fp.type)){
+    return tp.type === PIECE.EMPTY; // 只能走到空位
+  }
+  // 国王：只能吃灰狼
+  if(fp.type === PIECE.KING){
+    if(tp.type === PIECE.EMPTY) return true;
+    return tp.type === PIECE.WOLF && tp.side === fp.side;
+  }
+  // 老鹰：只能吃冷龙
+  if(fp.type === PIECE.EAGLE){
+    if(tp.type === PIECE.EMPTY) return true;
+    return tp.type === PIECE.DRAGON && tp.side === fp.side;
+  }
+  // 救赎国王：允许吃本方矿泉浴
+  if(fp.type === PIECE.SAVED_KING){
+    if(tp.type === PIECE.EMPTY) return true;
+    return tp.type === PIECE.SPA && tp.side === fp.side;
+  }
+  // 铜粒：吃灰狼，或者铜粒互吃
+  if(fp.type === PIECE.COPPER){
+    if(tp.type === PIECE.EMPTY) return true;
+    if(tp.type === PIECE.WOLF && tp.side === fp.side) return true;
+    if(tp.type === PIECE.COPPER && tp.side === fp.side) return true;
+    return false;
+  }
+  return tp.type === PIECE.EMPTY;
+}
+
+// 吃子&合成逻辑
+function handleCapture(fromR,fromC,toR,toC){
+  const fp = grid[fromR][fromC];
+  const tp = grid[toR][toC];
+  const side = fp.side;
+  // 铜粒互吃同归于尽
+  if(fp.type === PIECE.COPPER && tp.type === PIECE.COPPER){
+    grid[fromR][fromC] = {type:PIECE.EMPTY,side:-1,kingEatWolf:0};
+    grid[toR][toC] = {type:PIECE.EMPTY,side:-1,kingEatWolf:0};
+    return;
+  }
+  // 国王吃灰狼
+  if(fp.type === PIECE.KING && tp.type === PIECE.WOLF){
+    fp.kingEatWolf +=1;
+    grid[toR][toC] = {type:PIECE.EMPTY,side:-1,kingEatWolf:0};
+    if(fp.kingEatWolf >=3){
+      // 合成救赎国王，移除国王
+      grid[fromR][fromC] = {type:PIECE.SAVED_KING,side:side,kingEatWolf:0};
+    }
+    return;
+  }
+  // 老鹰吃冷龙 → 矿泉浴
+  if(fp.type === PIECE.EAGLE && tp.type === PIECE.DRAGON){
+    grid[fromR][fromC] = {type:PIECE.EMPTY,side:-1,kingEatWolf:0};
+    grid[toR][toC] = {type:PIECE.SPA,side:side,kingEatWolf:0};
+    return;
+  }
+  // 救赎国王吃矿泉浴 → 公鸡
+  if(fp.type === PIECE.SAVED_KING && tp.type === PIECE.SPA){
+    grid[fromR][fromC] = {type:PIECE.ROOSTER,side:side,kingEatWolf:0};
+    grid[toR][toC] = {type:PIECE.EMPTY,side:-1,kingEatWolf:0};
+    return;
+  }
+  // 普通吃灰狼（铜粒吃灰狼）
+  if(fp.type === PIECE.COPPER && tp.type === PIECE.WOLF){
+    grid[toR][toC] = {type:PIECE.EMPTY,side:-1,kingEatWolf:0};
+    return;
+  }
+  // 普通移动到空位
+  grid[toR][toC] = {...fp};
+  grid[fromR][fromC] = {type:PIECE.EMPTY,side:-1,kingEatWolf:0};
+}
+
+// 检查胜利：公鸡在中心红格
+function checkWin(){
+  const p = grid[centerR][centerC];
+  if(p.type === PIECE.ROOSTER){
+    gameOver = true;
+    if(p.side === 0) setMsg("🎉 玩家胜利！生成红龙血！");
+    else setMsg("💀 AI胜利！生成红龙血！");
+    return true;
+  }
+  return false;
+}
+
+// 玩家点击
+canvas.onclick = function(e){
+  if(gameOver || turn!==0) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  let hitR = -1, hitC = -1;
+  for(let r=0;r<9;r++){
+    for(let c=0;c<8;c++){
+      const px = offsetX + c*cellSize;
+      const py = offsetY + r*cellSize;
+      const d = Math.hypot(mx-px, my-py);
+      if(d<28){
+        hitR=r;hitC=c;break;
+      }
+    }
+    if(hitR>=0) break;
+  }
+  if(hitR<0) return;
+  const clicked = grid[hitR][hitC];
+  // 选中自己棋子
+  if(selected===null){
+    if(clicked.side === 0 && clicked.type!==PIECE.EMPTY){
+      selected = {r:hitR,c:hitC};
+      draw();
+    }
+  }else{
+    // 移动目标
+    const sr = selected.r, sc = selected.c;
+    if(canMove(sr,sc,hitR,hitC)){
+      handleCapture(sr,sc,hitR,hitC);
+      selected=null;
+      draw();
+      if(checkWin()) return;
+      turn = 1;
+      setMsg("AI思考中……");
+      setTimeout(aiTurn,700);
+    }else{
+      // 点自己别的棋子，切换选中
+      if(clicked.side ===0 && clicked.type!==PIECE.EMPTY){
+        selected = {r:hitR,c:hitC};
+      }else{
+        selected = null;
+      }
+      draw();
+    }
+  }
+}
+
+// 简易AI（随机合法走子）
+function aiTurn(){
+  if(gameOver) return;
+  let allMoves = [];
+  for(let r=0;r<9;r++){
+    for(let c=0;c<8;c++){
+      const p = grid[r][c];
+      if(p.side!==1 || p.type===PIECE.EMPTY) continue;
+      for(let nr=0;nr<9;nr++){
+        for(let nc=0;nc<8;nc++){
+          if(canMove(r,c,nr,nc)){
+            allMoves.push({fromR:r,fromC:c,toR:nr,toC:nc});
+          }
+        }
+      }
+    }
+  }
+  if(allMoves.length ===0){
+    gameOver=true;
+    setMsg("AI无棋可走，平局！");
+    return;
+  }
+  // 优先找能合成公鸡、赢棋的走法（简单贪心）
+  let winMove = allMoves.find(m=>{
+    const tr = m.toR, tc = m.toC;
+    return grid[m.fromR][m.fromC].type === PIECE.ROOSTER && tr===centerR && tc===centerC;
+  });
+  const pick = winMove || allMoves[Math.floor(Math.random()*allMoves.length)];
+  handleCapture(pick.fromR, pick.fromC, pick.toR, pick.toC);
+  draw();
+  if(checkWin()) return;
+  turn = 0;
+  setMsg("轮到玩家行动（白方）");
+}
+
+function setMsg(s){msgEl.textContent = s;}
+restartBtn.onclick = initBoard;
+ruleBtn.onclick = ()=>{ruleBox.style.display = ruleBox.style.display==='none'?'block':'none'}
+
+initBoard();
+</script>
+</body>
+</html>

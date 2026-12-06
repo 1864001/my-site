@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>元素周期表</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+:root{
+  --bg:#ffffff;
+  --text:#222222;
+  --side:#f3f6fa;
+  --card:#f8f9fc;
+  --primary:#4488ff;
+  --hover:#2b70ee;
+  --alkali: #ff9999;
+  --alkaline: #ffdd99;
+  --transition: #ffcc99;
+  --post-transition: #cccc99;
+  --metalloid: #cccc66;
+  --nonmetal: #99cc99;
+  --halogen: #99cccc;
+  --noble: #99ccff;
+  --lanthanide: #ddbbee;
+  --actinide: #ee99dd;
+  --unknown: #bbbbbb;
+}
+body{
+  background: var(--bg);
+  color: var(--text);
+  padding:16px;
+}
+.back{
+  color:var(--primary);
+  font-size:18px;
+  cursor:pointer;
+  margin-bottom:16px;
+  display:inline-block;
+}
+h1{
+  text-align:center;
+  margin-bottom:20px;
+  font-size:26px;
+}
+.container{
+  max-width:1200px;
+  margin:0 auto;
+}
+.table-wrap{
+  overflow:auto;
+  padding-bottom:16px;
+}
+.grid{
+  display:grid;
+  grid-template-columns: repeat(18, 64px);
+  gap:4px;
+  justify-content:center;
+}
+.item{
+  width:64px;
+  height:64px;
+  border-radius:6px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  transition:0.2s;
+  border:1px solid rgba(0,0,0,0.12);
+}
+.item:hover{
+  transform:scale(1.08);
+  box-shadow:0 4px 12px rgba(0,0,0,0.15);
+}
+.item .num{
+  font-size:11px;
+  align-self:flex-start;
+  padding:2px 4px;
+}
+.item .sym{
+  font-size:20px;
+  font-weight:bold;
+}
+.item .name{
+  font-size:11px;
+}
+.lan-act{
+  margin-top:12px;
+  display:grid;
+  grid-template-columns: repeat(15, 64px);
+  gap:4px;
+  justify-content:center;
+}
+.legend{
+  margin:16px auto;
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  justify-content:center;
+  max-width:1100px;
+}
+.legend span{
+  padding:4px 8px;
+  border-radius:4px;
+  font-size:13px;
+}
+/* 弹窗 */
+.modal{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.55);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index:999;
+}
+.modal.show{
+  display:flex;
+}
+.modal-box{
+  background:var(--card);
+  border-radius:16px;
+  padding:24px;
+  width:min(520px, 92vw);
+  max-height:85vh;
+  overflow-y:auto;
+}
+.modal-box h2{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:16px;
+}
+.modal-symbol{
+  font-size:32px;
+  font-weight:bold;
+  padding:8px 14px;
+  border-radius:8px;
+}
+.info-row{
+  padding:8px 0;
+  border-bottom:1px solid #ddd;
+}
+.info-row b{
+  display:inline-block;
+  width:110px;
+}
+.close-btn{
+  margin-top:18px;
+  width:100%;
+  padding:10px;
+  border:none;
+  border-radius:8px;
+  background:var(--primary);
+  color:white;
+  font-size:16px;
+  cursor:pointer;
+}
+.close-btn:hover{
+  background:var(--hover);
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="back" onclick="history.back()">← 返回首页</div>
+  <h1>元素周期表</h1>
+  <div class="legend">
+    <span style="background:var(--alkali)">碱金属</span>
+    <span style="background:var(--alkaline)">碱土金属</span>
+    <span style="background:var(--transition)">过渡金属</span>
+    <span style="background:var(--post-transition)">后过渡金属</span>
+    <span style="background:var(--metalloid)">类金属</span>
+    <span style="background:var(--nonmetal)">非金属</span>
+    <span style="background:var(--halogen)">卤素</span>
+    <span style="background:var(--noble)">稀有气体</span>
+    <span style="background:var(--lanthanide)">镧系</span>
+    <span style="background:var(--actinide)">锕系</span>
+    <span style="background:var(--unknown)">未知</span>
+  </div>
+  <div class="table-wrap">
+    <div class="grid" id="mainGrid"></div>
+    <div class="lan-act" id="lanActGrid"></div>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h2><span class="modal-symbol" id="modalSym"></span><span id="modalName"></span></h2>
+    <div class="info-row"><b>原子序数：</b><span id="p-num"></span></div>
+    <div class="info-row"><b>相对原子质量：</b><span id="p-mass"></span></div>
+    <div class="info-row"><b>周期 / 族：</b><span id="p-group"></span></div>
+    <div class="info-row"><b>元素类别：</b><span id="p-type"></span></div>
+    <div class="info-row"><b>电子排布：</b><span id="p-elec"></span></div>
+    <div class="info-row"><b>熔点：</b><span id="p-mp"></span></div>
+    <div class="info-row"><b>沸点：</b><span id="p-bp"></span></div>
+    <div class="info-row"><b>发现年份：</b><span id="p-disc"></span></div>
+    <div class="info-row"><b>简介：</b><span id="p-desc"></span></div>
+    <button class="close-btn" onclick="closeModal()">关闭</button>
+  </div>
+</div>
+
+<script>
+const elms = [
+  {n:1,s:"H",name:"氢",mass:"1.008",p:1,g:1,type:"非金属",color:"var(--nonmetal)",elec:"1s¹",mp:"14.01 K",bp:"20.28 K",disc:"1766",desc:"最轻的元素，常温下为双原子气体，宇宙中含量最高。"},
+  {n:2,s:"He",name:"氦",mass:"4.0026",p:1,g:18,type:"稀有气体",color:"var(--noble)",elec:"1s²",mp:"0.95 K",bp:"4.22 K",disc:"1868",desc:"惰性气体，最难液化，用于低温制冷、气球。"},
+  {n:3,s:"Li",name:"锂",mass:"6.94",p:2,g:1,type:"碱金属",color:"var(--alkali)",elec:"[He] 2s¹",mp:"453.69 K",bp:"1615 K",disc:"1817",desc:"最轻金属，锂电池核心原料。"},
+  {n:4,s:"Be",name:"铍",mass:"9.0122",p:2,g:2,type:"碱土金属",color:"var(--alkaline)",elec:"[He] 2s²",mp:"1560 K",bp:"2742 K",disc:"1798",desc:"轻而坚硬，有毒，用于航空合金。"},
+  {n:5,s:"B",name:"硼",mass:"10.81",p:2,g:13,type:"类金属",color:"var(--metalloid)",elec:"[He] 2s²2p¹",mp:"2349 K",bp:"4200 K",disc:"1808",desc:"类金属，用于硼玻璃、半导体掺杂。"},
+  {n:6,s:"C",name:"碳",mass:"12.011",p:2,g:14,type:"非金属",color:"var(--nonmetal)",elec:"[He] 2s²2p²",mp:"3800 K",bp:"4300 K",disc:"古代已知",desc:"生命核心元素，存在金刚石、石墨等同素异形体。"},
+  {n:7,s:"N",name:"氮",mass:"14.007",p:2,g:15,type:"非金属",color:"var(--nonmetal)",elec:"[He] 2s²2p³",mp:"63.15 K",bp:"77.36 K",disc:"1772",desc:"空气主要成分，液氮用作低温冷却。"},
+  {n:8,s:"O",name:"氧",mass:"15.999",p:2,g:16,type:"非金属",color:"var(--nonmetal)",elec:"[He] 2s²2p⁴",mp:"54.36 K",bp:"90.20 K",disc:"1774",desc:"维持呼吸，强氧化剂。"},
+  {n:9,s:"F",name:"氟",mass:"18.998",p:2,g:17,type:"卤素",color:"var(--halogen)",elec:"[He] 2s²2p⁵",mp:"53.53 K",bp:"85.03 K",disc:"1886",desc:"氧化性最强元素，极活泼。"},
+  {n:10,s:"Ne",name:"氖",mass:"20.180",p:2,g:18,type:"稀有气体",color:"var(--noble)",elec:"[He] 2s²2p⁶",mp:"24.56 K",bp:"27.07 K",disc:"1898",desc:"霓虹灯常用气体。"},
+  {n:11,s:"Na",name:"钠",mass:"22.990",p:3,g:1,type:"碱金属",color:"var(--alkali)",elec:"[Ne] 3s¹",mp:"370.95 K",bp:"1156 K",disc:"1807",desc:"活泼碱金属，遇水剧烈反应。"},
+  {n:12,s:"Mg",name:"镁",mass:"24.305",p:3,g:2,type:"碱土金属",color:"var(--alkaline)",elec:"[Ne] 3s²",mp:"923 K",bp:"1363 K",disc:"1808",desc:"轻质合金原料，燃烧发出耀眼白光。"},
+  {n:13,s:"Al",name:"铝",mass:"26.982",p:3,g:13,type:"后过渡金属",color:"var(--post-transition)",elec:"[Ne] 3s²3p¹",mp:"933.47 K",bp:"2743 K",disc:"1825",desc:"产量最高的轻金属。"},
+  {n:14,s:"Si",name:"硅",mass:"28.085",p:3,g:14,type:"类金属",color:"var(--metalloid)",elec:"[Ne] 3s²3p²",mp:"1687 K",bp:"3538 K",disc:"1824",desc:"半导体基石，芯片核心材料。"},
+  {n:15,s:"P",name:"磷",mass:"30.974",p:3,g:15,type:"非金属",color:"var(--nonmetal)",elec:"[Ne] 3s²3p³",mp:"317.3 K",bp:"553.7 K",disc:"1669",desc:"存在白磷、红磷等同素异形体。"},
+  {n:16,s:"S",name:"硫",mass:"32.06",p:3,g:16,type:"非金属",color:"var(--nonmetal)",elec:"[Ne] 3s²3p⁴",mp:"388.36 K",bp:"717.8 K",disc:"古代已知",desc:"黄色固体，用于硫酸、橡胶硫化。"},
+  {n:17,s:"Cl",name:"氯",mass:"35.45",p:3,g:17,type:"卤素",color:"var(--halogen)",elec:"[Ne] 3s²3p⁵",mp:"171.6 K",bp:"239.11 K",disc:"1774",desc:"黄绿色有毒气体，消毒剂原料。"},
+  {n:18,s:"Ar",name:"氩",mass:"39.948",p:3,g:18,type:"稀有气体",color:"var(--noble)",elec:"[Ne] 3s²3p⁶",mp:"83.80 K",bp:"87.30 K",disc:"1894",desc:"空气中含量最高的稀有气体。"},
+  {n:19,s:"K",name:"钾",mass:"39.098",p:4,g:1,type:"碱金属",color:"var(--alkali)",elec:"[Ar] 4s¹",mp:"336.53 K",bp:"1032 K",disc:"1807",desc:"植物必需元素，遇水剧烈反应。"},
+  {n:20,s:"Ca",name:"钙",mass:"40.078",p:4,g:2,type:"碱土金属",color:"var(--alkaline)",elec:"[Ar] 4s²",mp:"1115 K",bp:"1757 K",disc:"1808",desc:"骨骼、牙齿主要成分。"},
+  {n:21,s:"Sc",name:"钪",mass:"44.956",p:4,g:3,type:"过渡金属",color:"var(--transition)",elec:"[Ar] 3d¹4s²",mp:"1814 K",bp:"3109 K",disc:"1879",desc:"稀土类轻过渡金属。"},
+  {n:22,s:"Ti",name:"钛",mass:"47.867",p:4,g:4,type:"过渡金属",color:"var(--transition)",elec:"[Ar] 3d²4s²",mp:"1941 K",bp:"3560 K",disc:"1791",desc:"钛合金，强度高耐腐蚀。"},
+  {n:23,s:"V",name:"钒",mass:"50.942",p:4,g:5,type:"过渡金属",color:"var(--transition)",elec:"[Ar] 3d³4s²",mp:"2183 K",bp:"3680 K",disc:"1801",desc:"用于特种钢。"},
+  {n:24,s:"Cr",name:"铬",mass:"51.996",p:4,g:6,type:"过渡金属",color:"var(--transition)",elec:"[Ar] 3d⁵4s¹",mp:"2180 K",bp:"2944 K",disc:"1797",desc:"电镀防锈，不锈钢组分。"},
+  {n:25,s:"Mn",name:"锰",mass:"54.938",p:4,g:7,type:"过渡金属",color:"var(--transition)",elec:"[Ar] 3d⁵4s²",mp:"1519 K",bp:"2334 K",disc:"1774",desc:"炼钢脱氧剂，高锰酸钾。"},
+  {n:26,s:"Fe",name:"铁",mass:"55.845",p:4,g:8,type:"过渡金属",color:"var(--transition)",elec:"[Ar] 3d⁶4s²",mp:"1811 K",bp:"3134 K",disc:"古代已知",desc:"最常用金属，地壳含量高。"},
+  {n:27,s:"Co",name:"钴",mass:"58.933",p:4,g:9,type:"过渡金属",color:"var(--transition)",elec:"[Ar] 3d⁷4s²",mp:"1768 K",bp:"3200 K",disc:"1735",desc:"磁性合金，锂电池材料。"},
+  {n:28,s:"Ni",name:"镍",mass:"58.693",p:4,g:10,type:"过渡金属",color:"var(--transition)",elec:"[Ar] 3d⁸4s²",mp:"1728 K",bp:"3186 K",disc:"1751",desc:"镍钢、镍氢电池。"},
+  {n:29,s:"Cu",name:"铜",mass:"63.546",p:4,g:11,type:"过渡金属",color:"var(--transition)",elec:"[Ar] 3d¹⁰4s¹",mp:"1357.77 K",bp:"2835 K",disc:"古代已知",desc:"优良导电金属。"},
+  {n:30,s:"Zn",name:"锌",mass:"65.38",p:4,g:12,type:"过渡金属",color:"var(--transition)",elec:"[Ar] 3d¹⁰4s²",mp:"692.68 K",bp:"1180 K",disc:"古代已知",desc:"镀锌防腐，人体必需微量元素。"},
+  {n:31,s:"Ga",name:"镓",mass:"69.723",p:4,g:13,type:"后过渡金属",color:"var(--post-transition)",elec:"[Ar] 3d¹⁰4s²4p¹",mp:"302.91 K",bp:"2673 K",disc:"1875",desc:"熔点极低，手心即可熔化。"},
+  {n:32,s:"Ge",name:"锗",mass:"72.63",p:4,g:14,type:"类金属",color:"var(--metalloid)",elec:"[Ar] 3d¹⁰4s²4p²",mp:"1211.4 K",bp:"3106 K",disc:"1886",desc:"早期半导体材料。"},
+  {n:33,s:"As",name:"砷",mass:"74.922",p:4,g:15,type:"类金属",color:"var(--metalloid)",elec:"[Ar] 3d¹⁰4s²4p³",mp:"1090 K",bp:"887 K",disc:"古代已知",desc:"剧毒，用于半导体、农药。"},
+  {n:34,s:"Se",name:"硒",mass:"78.96",p:4,g:16,type:"非金属",color:"var(--nonmetal)",elec:"[Ar] 3d¹⁰4s²4p⁴",mp:"494 K",bp:"958 K",disc:"1817",desc:"光敏材料，人体必需。"},
+  {n:35,s:"Br",name:"溴",mass:"79.904",p:4,g:17,type:"卤素",color:"var(--halogen)",elec:"[Ar] 3d¹⁰4s²4p⁵",mp:"265.8 K",bp:"332.0 K",disc:"1826",desc:"常温唯一液态非金属，红棕色。"},
+  {n:36,s:"Kr",name:"氪",mass:"83.798",p:4,g:18,type:"稀有气体",color:"var(--noble)",elec:"[Ar] 3d¹⁰4s²4p⁶",mp:"115.79 K",bp:"119.93 K",disc:"1898",desc:"稀有气体，用于照明。"},
+  {n:37,s:"Rb",name:"铷",mass:"85.468",p:5,g:1,type:"碱金属",color:"var(--alkali)",elec:"[Kr] 5s¹",mp:"312.46 K",bp:"961 K",disc:"1861",desc:"非常活泼的碱金属。"},
+  {n:38,s:"Sr",name:"锶",mass:"87.62",p:5,g:2,type:"碱土金属",color:"var(--alkaline)",elec:"[Kr] 5s²",mp:"1050 K",bp:"1655 K",disc:"1790",desc:"红色焰火原料。"},
+  {n:39,s:"Y",name:"钇",mass:"88.906",p:5,g:3,type:"过渡金属",color:"var(--transition)",elec:"[Kr] 4d¹5s²",mp:"1799 K",bp:"3609 K",disc:"1794",desc:"稀土元素。"},
+  {n:40,s:"Zr",name:"锆",mass:"91.224",p:5,g:4,type:"过渡金属",color:"var(--transition)",elec:"[Kr] 4d²5s²",mp:"2128 K",bp:"4682 K",disc:"1789",desc:"耐腐蚀，核反应堆包壳。"},
+  {n:41,s:"Nb",name:"铌",mass:"92.906",p:5,g:5,type:"过渡金属",color:"var(--transition)",elec:"[Kr] 4d⁴5s¹",mp:"2750 K",bp:"5017 K",disc:"1801",desc:"超导合金原料。"},
+  {n:42,s:"Mo",name:"钼",mass:"95.95",p:5,g:6,type:"过渡金属",color:"var(--transition)",elec:"[Kr] 4d⁵5s¹",mp:"2896 K",bp:"4912 K",disc:"1778",desc:"高温合金，酶辅基。"},
+  {n:43,s:"Tc",name:"锝",mass:"[98]",p:5,g:7,type:"过渡金属",color:"var(--transition)",elec:"[Kr] 4d⁵5s²",mp:"2430 K",bp:"4538 K",disc:"1937",desc:"首个人工合成元素，放射性。"},
+  {n:44,s:"Ru",name:"钌",mass:"101.07",p:5,g:8,type:"过渡金属",color:"var(--transition)",elec:"[Kr] 4d⁷5s¹",mp:"2607 K",bp:"4423 K",disc:"1844",desc:"铂系贵金属，催化剂。"},
+  {n:45,s:"Rh",name:"铑",mass:"102.91",p:5,g:9,type:"过渡金属",color:"var(--transition)",elec:"[Kr] 4d⁸5s¹",mp:"2237 K",bp:"3968 K",disc:"1803",desc:"贵金属，汽车三元催化。"},
+  {n:46,s:"Pd",name:"钯",mass:"106.42",p:5,g:10,type:"过渡金属",color:"var(--transition)",elec:"[Kr] 4d¹⁰",mp:"1828 K",bp:"3236 K",disc:"1802",desc:"能大量吸附氢气。"},
+  {n:47,s:"Ag",name:"银",mass:"107.87",p:5,g:11,type:"过渡金属",color:"var(--transition)",elec:"[Kr] 4d¹⁰5s¹",mp:"1234.93 K",bp:"2435 K",disc:"古代已知",desc:"导电性最好，贵金属。"},
+  {n:48,s:"Cd",name:"镉",mass:"112.41",p:5,g:12,type:"过渡金属",color:"var(--transition)",elec:"[Kr] 4d¹⁰5s²",mp:"594.22 K",bp:"1040 K",disc:"1817",desc:"有毒重金属，旧电池原料。"},
+  {n:49,s:"In",name:"铟",mass:"114.82",p:5,g:13,type:"后过渡金属",color:"var(--post-transition)",elec:"[Kr] 4d¹⁰5s²5p¹",mp:"429.75 K",bp:"2345 K",disc:"1863",desc:"触摸屏ITO材料。"},
+  {n:50,s:"Sn",name:"锡",mass:"118.71",p:5,g:14,type:"后过渡金属",color:"var(--post-transition)",elec:"[Kr] 4d¹⁰5s²5p²",mp:"505.08 K",bp:"2875 K",disc:"古代已知",desc:"有白锡、灰锡同素异形体。"},
+  {n:51,s:"Sb",name:"锑",mass:"121.76",p:5,g:15,type:"类金属",color:"var(--metalloid)",elec:"[Kr] 4d¹⁰5s²5p³",mp:"903.78 K",bp:"1860 K",disc:"古代已知",desc:"阻燃剂原料。"},
+  {n:52,s:"Te",name:"碲",mass:"127.60",p:5,g:16,type:"类金属",color:"var(--metalloid)",elec:"[Kr] 4d¹⁰5s²5p⁴",mp:"722.66 K",bp:"1261 K",disc:"1782",desc:"半导体，光电材料。"},
+  {n:53,s:"I",name:"碘",mass:"126.90",p:5,g:17,type:"卤素",color:"var(--halogen)",elec:"[Kr] 4d¹⁰5s²5p⁵",mp:"386.85 K",bp:"457.4 K",disc:"1811",desc:"紫黑色固体，人体必需。"},
+  {n:54,s:"Xe",name:"氙",mass:"131.29",p:5,g:18,type:"稀有气体",color:"var(--noble)",elec:"[Kr] 4d¹⁰5s²5p⁶",mp:"161.4 K",bp:"165.0 K",disc:"1898",desc:"可形成化合物，用于闪光灯。"},
+  {n:55,s:"Cs",name:"铯",mass:"132.91",p:6,g:1,type:"碱金属",color:"var(--alkali)",elec:"[Xe] 6s¹",mp:"301.59 K",bp:"944 K",disc:"1860",desc:"碱金属，原子钟原料。"},
+  {n:56,s:"Ba",name:"钡",mass:"137.33",p:6,g:2,type:"碱土金属",color:"var(--alkaline)",elec:"[Xe] 6s²",mp:"1000 K",bp:"2170 K",disc:"1808",desc:"绿色焰火，钡餐造影。"},
+  {n:57,s:"La",name:"镧",mass:"138.91",p:6,g:3,type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 5d¹6s²",mp:"1191 K",bp:"3737 K",disc:"1839",desc:"第一个镧系稀土。"},
+  {n:58,s:"Ce",name:"铈",mass:"140.12",p:6,g:"",type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 4f¹5d¹6s²",mp:"1068 K",bp:"3716 K",disc:"1803",desc:"含量最高稀土，打火石。"},
+  {n:59,s:"Pr",name:"镨",mass:"140.91",p:6,g:"",type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 4f³6s²",mp:"1208 K",bp:"3793 K",disc:"1885",desc:"稀土永磁材料。"},
+  {n:60,s:"Nd",name:"钕",mass:"144.24",p:6,g:"",type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 4f⁴6s²",mp:"1297 K",bp:"3347 K",disc:"1885",desc:"钕铁硼强磁。"},
+  {n:61,s:"Pm",name:"钷",mass:"[145]",p:6,g:"",type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 4f⁵6s²",mp:"1373 K",bp:"3273 K",disc:"1945",desc:"放射性稀土。"},
+  {n:62,s:"Sm",name:"钐",mass:"150.36",p:6,g:"",type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 4f⁶6s²",mp:"1345 K",bp:"2173 K",disc:"1879",desc:"永磁材料。"},
+  {n:63,s:"Eu",name:"铕",mass:"151.96",p:6,g:"",type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 4f⁷6s²",mp:"1099 K",bp:"1802 K",disc:"1901",desc:"荧光粉。"},
+  {n:64,s:"Gd",name:"钆",mass:"157.25",p:6,g:"",type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 4f⁷5d¹6s²",mp:"1585 K",bp:"3273 K",disc:"1886",desc:"核磁造影剂。"},
+  {n:65,s:"Tb",name:"铽",mass:"158.93",p:6,g:"",type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 4f⁹6s²",mp:"1629 K",bp:"3503 K",disc:"1843",desc:"发光材料。"},
+  {n:66,s:"Dy",name:"镝",mass:"162.50",p:6,g:"",type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 4f¹⁰6s²",mp:"1680 K",bp:"2840 K",disc:"1886",desc:"高磁致伸缩材料。"},
+  {n:67,s:"Ho",name:"钬",mass:"164.93",p:6,g:"",type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 4f¹¹6s²",mp:"1734 K",bp:"2993 K",disc:"1878",desc:"稀土激光晶体。"},
+  {n:68,s:"Er",name:"铒",mass:"167.26",p:6,g:"",type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 4f¹²6s²",mp:"1802 K",bp:"3140 K",disc:"1843",desc:"光纤放大掺杂剂。"},
+  {n:69,s:"Tm",name:"铥",mass:"168.93",p:6,g:"",type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 4f¹³6s²",mp:"1818 K",bp:"2223 K",disc:"1879",desc:"较稀少稀土。"},
+  {n:70,s:"Yb",name:"镱",mass:"173.05",p:6,g:"",type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 4f¹⁴6s²",mp:"1097 K",bp:"1469 K",disc:"1878",desc:"原子钟、激光。"},
+  {n:71,s:"Lu",name:"镥",mass:"174.97",p:6,g:"",type:"镧系",color:"var(--lanthanide)",elec:"[Xe] 4f¹⁴5d¹6s²",mp:"1925 K",bp:"3675 K",disc:"1907",desc:"最重镧系元素。"},
+  {n:72,s:"Hf",name:"铪",mass:"178.49",p:6,g:4,type:"过渡金属",color:"var(--transition)",elec:"[Xe] 4f¹⁴5d²6s²",mp:"2506 K",bp:"4876 K",disc:"1923",desc:"耐高温，芯片栅极。"},
+  {n:73,s:"Ta",name:"钽",mass:"180.95",p:6,g:5,type:"过渡金属",color:"var(--transition)",elec:"[Xe] 4f¹⁴5d³6s²",mp:"3290 K",bp:"5731 K",disc:"1802",desc:"耐腐蚀，电容器。"},
+  {n:74,s:"W",name:"钨",mass:"183.84",p:6,g:6,type:"过渡金属",color:"var(--transition)",elec:"[Xe] 4f¹⁴5d⁴6s²",mp:"3695 K",bp:"5828 K",disc:"1783",desc:"熔点最高金属。"},
+  {n:75,s:"Re",name:"铼",mass:"186.21",p:6,g:7,type:"过渡金属",color:"var(--transition)",elec:"[Xe] 4f¹⁴5d⁵6s²",mp:"3459 K",bp:"5869 K",disc:"1925",desc:"稀有高熔点金属。"},
+  {n:76,s:"Os",name:"锇",mass:"190.23",p:6,g:8,type:"过渡金属",color:"var(--transition)",elec:"[Xe] 4f¹⁴5d⁶6s²",mp:"3306 K",bp:"5285 K",disc:"1803",desc:"密度最大元素。"},
+  {n:77,s:"Ir",name:"铱",mass:"192.22",p:6,g:9,type:"过渡金属",color:"var(--transition)",elec:"[Xe] 4f¹⁴5d⁷6s²",mp:"2719 K",bp:"4701 K",disc:"1803",desc:"极耐腐蚀贵金属。"},
+  {n:78,s:"Pt",name:"铂",mass:"195.08",p:6,g:10,type:"过渡金属",color:"var(--transition)",elec:"[Xe] 4f¹⁴5d⁹6s¹",mp:"2041 K",bp:"4098 K",disc:"古代已知",desc:"白金，催化剂。"},
+  {n:79,s:"Au",name:"金",mass:"196.97",p:6,g:11,type:"过渡金属",color:"var(--transition)",elec:"[Xe] 4f¹⁴5d¹⁰6s¹",mp:"1337.33 K",bp:"3129 K",disc:"古代已知",desc:"延展性极佳贵金属。"},
+  {n:80,s:"Hg",name:"汞",mass:"200.59",p:6,g:12,type:"过渡金属",color:"var(--transition)",elec:"[Xe] 4f¹⁴5d¹⁰6s²",mp:"234.32 K",bp:"629.88 K",disc:"古代已知",desc:"常温液态金属，有毒。"},
+  {n:81,s:"Tl",name:"铊",mass:"204.38",p:6,g:13,type:"后过渡金属",color:"var(--post-transition)",elec:"[Xe] 4f¹⁴5d¹⁰6s²6p¹",mp:"577 K",bp:"1746 K",disc:"1861",desc:"剧毒重金属。"},
+  {n:82,s:"Pb",name:"铅",mass:"207.2",p:6,g:14,type:"后过渡金属",color:"var(--post-transition)",elec:"[Xe] 4f¹⁴5d¹⁰6s²6p²",mp:"600.61 K",bp:"2022 K",disc:"古代已知",desc:"重金属，防护辐射。"},
+  {n:83,s:"Bi",name:"铋",mass:"208.98",p:6,g:15,type:"后过渡金属",color:"var(--post-transition)",elec:"[Xe] 4f¹⁴5d¹⁰6s²6p³",mp:"544.7 K",bp:"1837 K",disc:"古代已知",desc:"低毒，易形成彩虹晶簇。"},
+  {n:84,s:"Po",name:"钋",mass:"[209]",p:6,g:16,type:"后过渡金属",color:"var(--post-transition)",elec:"[Xe] 4f¹⁴5d¹⁰6s²6p⁴",mp:"527 K",bp:"1235 K",disc:"1898",desc:"放射性，居里夫人发现。"},
+  {n:85,s:"At",name:"砹",mass:"[210]",p:6,g:17,type:"卤素",color:"var(--halogen)",elec:"[Xe] 4f¹⁴5d¹⁰6s²6p⁵",mp:"575 K",bp:"610 K",disc:"1940",desc:"极稀有的放射性卤素。"},
+  {n:86,s:"Rn",name:"氡",mass:"[222]",p:6,g:18,type:"稀有气体",color:"var(--noble)",elec:"[Xe] 4f¹⁴5d¹⁰6s²6p⁶",mp:"202 K",bp:"211.5 K",disc:"1900",desc:"放射性惰性气体。"},
+  {n:87,s:"Fr",name:"钫",mass:"[223]",p:7,g:1,type:"碱金属",color:"var(--alkali)",elec:"[Rn] 7s¹",mp:"300 K",bp:"950 K",disc:"1939",desc:"极不稳定，天然极微量。"},
+  {n:88,s:"Ra",name:"镭",mass:"[226]",p:7,g:2,type:"碱土金属",color:"var(--alkaline)",elec:"[Rn] 7s²",mp:"973 K",bp:"2010 K",disc:"1898",desc:"强放射性，发光。"},
+  {n:89,s:"Ac",name:"锕",mass:"[227]",p:7,g:3,type:"锕系",color:"var(--actinide)",elec:"[Rn] 6d¹7s²",mp:"1324 K",bp:"3471 K",disc:"1899",desc:"第一个锕系元素，放射性。"},
+  {n:90,s:"Th",name:"钍",mass:"232.04",p:7,g:"",type:"锕系",color:"var(--actinide)",elec:"[Rn] 6d²7s²",mp:"2023 K",bp:"5060 K",disc:"1829",desc:"钍核燃料。"},
+  {n:91,s:"Pa",name:"镤",mass:"231.04",p:7,g:"",type:"锕系",color:"var(--actinide)",elec:"[Rn] 5f²6d¹7s²",mp:"1845 K",bp:"4273 K",disc:"1913",desc:"天然放射性。"},
+  {n:92,s:"U",name:"铀",mass:"238.03",p:7,g:"",type:"锕系",color:"var(--actinide)",elec:"[Rn] 5f³6d¹7s²",mp:"1405 K",bp:"4404 K",disc:"1789",desc:"核裂变原料。"},
+  {n:93,s:"Np",name:"镎",mass:"[237]",p:7,g:"",type:"锕系",color:"var(--actinide)",elec:"[Rn] 5f⁴6d¹7s²",mp:"917 K",bp:"4273 K",disc:"1940",desc:"人工放射性。"},
+  {n:94,s:"Pu",name:"钚",mass:"[244]",p:7,g:"",type:"锕系",color:"var(--actinide)",elec:"[Rn] 5f⁶7s²",mp:"913 K",bp:"3501 K",disc:"1940",desc:"钚弹原料。"},
+  {n:95,s:"Am",name:"镅",mass:"[243]",p:7,g:"",type:"锕系",color:"var(--actinide)",elec:"[Rn] 5f⁷7s²",mp:"1449 K",bp:"2880 K",disc:"1944",desc:"烟雾报警器放射源。"},
+  {n:96,s:"Cm",name:"锔",mass:"[247]",p:7,g:"",type:"锕系",color:"var(--actinide)",elec:"[Rn] 5f⁷6d¹7s²",mp:"1613 K",bp:"3383 K",disc:"1944",desc:"人工合成。"},
+  {n:97,s:"Bk",name:"锫",mass:"[247]",p:7,g:"",type:"锕系",color:"var(--actinide)",elec:"[Rn] 5f⁹7s²",mp:"1259 K",bp:"2900 K",disc:"1949",desc:"人工放射性。"},
+  {n:98,s:"Cf",name:"锎",mass:"[251]",p:7,g:"",type:"锕系",color:"var(--actinide)",elec:"[Rn] 5f¹⁰7s²",mp:"1173 K",bp:"1743 K",disc:"1950",desc:"强中子源。"},
+  {n:99,s:"Es",name:"锿",mass:"[252]",p:7,g:"",type:"锕系",color:"var(--actinide)",elec:"[Rn] 5f¹¹7s²",mp:"1133 K",bp:"1269 K",disc:"1952",desc:"氢弹爆炸发现。"},
+  {n:100,s:"Fm",name:"镄",mass:"[257]",p:7,g:"",type:"锕系",color:"var(--actinide)",elec:"[Rn] 5f¹²7s²",mp:"1800 K",bp:"",disc:"1952",desc:"人工合成，极微量。"},
+  {n:101,s:"Md",name:"钔",mass:"[258]",p:7,g:"",type:"锕系",color:"var(--actinide)",elec:"[Rn] 5f¹³7s²",mp:"1100 K",bp:"",disc:"1955",desc:"纪念门捷列夫。"},
+  {n:102,s:"No",name:"锘",mass:"[259]",p:7,g:"",type:"锕系",color:"var(--actinide)",elec:"[Rn] 5f¹⁴7s²",mp:"1100 K",bp:"",disc:"1958",desc:"人工放射性。"},
+  {n:103,s:"Lr",name:"铹",mass:"[266]",p:7,g:"",type:"锕系",color:"var(--actinide)",elec:"[Rn] 5f¹⁴6d¹7s²",mp:"1900 K",bp:"",disc:"1961",desc:"最后一个锕系。"},
+  {n:104,s:"Rf",name:"𬬻",mass:"[267]",p:7,g:4,type:"过渡金属",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d²7s²",mp:"",bp:"",disc:"1969",desc:"超重元素，寿命极短。"},
+  {n:105,s:"Db",name:"𬭊",mass:"[268]",p:7,g:5,type:"过渡金属",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d³7s²",mp:"",bp:"",disc:"1970",desc:"超重人工元素。"},
+  {n:106,s:"Sg",name:"𬭳",mass:"[269]",p:7,g:6,type:"过渡金属",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d⁴7s²",mp:"",bp:"",disc:"1974",desc:"超重元素。"},
+  {n:107,s:"Bh",name:"𬭛",mass:"[270]",p:7,g:7,type:"过渡金属",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d⁵7s²",mp:"",bp:"",disc:"1981",desc:"超重人工元素。"},
+  {n:108,s:"Hs",name:"𬭶",mass:"[277]",p:7,g:8,type:"过渡金属",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d⁶7s²",mp:"",bp:"",disc:"1984",desc:"超重元素。"},
+  {n:109,s:"Mt",name:"鿏",mass:"[278]",p:7,g:9,type:"过渡金属",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d⁷7s²",mp:"",bp:"",disc:"1982",desc:"超重元素。"},
+  {n:110,s:"Ds",name:"𫟼",mass:"[281]",p:7,g:10,type:"过渡金属",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d⁸7s²",mp:"",bp:"",disc:"1994",desc:"超重元素。"},
+  {n:111,s:"Rg",name:"𬬭",mass:"[282]",p:7,g:11,type:"过渡金属",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d⁹7s²",mp:"",bp:"",disc:"1994",desc:"超重元素。"},
+  {n:112,s:"Cn",name:"鎶",mass:"[285]",p:7,g:12,type:"过渡金属",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d¹⁰7s²",mp:"",bp:"",disc:"1996",desc:"超重元素。"},
+  {n:113,s:"Nh",name:"鉨",mass:"[286]",p:7,g:13,type:"后过渡金属",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d¹⁰7s²7p¹",mp:"",bp:"",disc:"2004",desc:"超重元素。"},
+  {n:114,s:"Fl",name:"𫓧",mass:"[289]",p:7,g:14,type:"后过渡金属",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d¹⁰7s²7p²",mp:"",bp:"",disc:"1998",desc:"超重元素。"},
+  {n:115,s:"Mc",name:"镆",mass:"[290]",p:7,g:15,type:"后过渡金属",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d¹⁰7s²7p³",mp:"",bp:"",disc:"2003",desc:"超重元素。"},
+  {n:116,s:"Lv",name:"𫟷",mass:"[293]",p:7,g:16,type:"后过渡金属",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d¹⁰7s²7p⁴",mp:"",bp:"",disc:"2000",desc:"超重元素。"},
+  {n:117,s:"Ts",name:"鿬",mass:"[294]",p:7,g:17,type:"卤素",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d¹⁰7s²7p⁵",mp:"",bp:"",disc:"2010",desc:"超重卤素。"},
+  {n:118,s:"Og",name:"鿫",mass:"[294]",p:7,g:18,type:"稀有气体",color:"var(--unknown)",elec:"[Rn] 5f¹⁴6d¹⁰7s²7p⁶",mp:"",bp:"",disc:"2002",desc:"目前最重元素。"}
+];
+
+const modal = document.getElementById('modal');
+function openModal(e){
+  document.getElementById('modalSym').innerText = e.s;
+  document.getElementById('modalSym').style.background = e.color;
+  document.getElementById('modalName').innerText = `${e.name}（${e.s}）`;
+  document.getElementById('p-num').innerText = e.n;
+  document.getElementById('p-mass').innerText = e.mass;
+  document.getElementById('p-group').innerText = `第 ${e.p} 周期，${e.g ? '第'+e.g+'族' : '镧/锕系'}`;
+  document.getElementById('p-type').innerText = e.type;
+  document.getElementById('p-elec').innerText = e.elec;
+  document.getElementById('p-mp').innerText = e.mp || "未知";
+  document.getElementById('p-bp').innerText = e.bp || "未知";
+  document.getElementById('p-disc').innerText = e.disc;
+  document.getElementById('p-desc').innerText = e.desc;
+  modal.classList.add('show');
+}
+function closeModal(){ modal.classList.remove('show'); }
+modal.onclick = (ev)=>{ if(ev.target === modal) closeModal(); };
+
+function makeItem(el){
+  const d = document.createElement('div');
+  d.className = 'item';
+  d.style.background = el.color;
+  d.innerHTML = `
+    <div class="num">${el.n}</div>
+    <div class="sym">${el.s}</div>
+    <div class="name">${el.name}</div>
+  `;
+  d.onclick = ()=> openModal(el);
+  return d;
+}
+
+const mainGrid = document.getElementById('mainGrid');
+const lanActGrid = document.getElementById('lanActGrid');
+const order = [
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2],
+  [3,4,0,0,0,0,0,0,0,0,0,0,5,6,7,8,9,10],
+  [11,12,0,0,0,0,0,0,0,0,0,0,13,14,15,16,17,18],
+  [19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36],
+  [37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54],
+  [55,56,57,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86],
+  [87,88,89,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118]
+];
+const lanList = elms.filter(x=>x.type === "镧系");
+const actList = elms.filter(x=>x.type === "锕系");
+const map = {};
+elms.forEach(x=> map[x.n] = x);
+
+order.forEach(row=>{
+  row.forEach(an=>{
+    if(!an){
+      const sp = document.createElement('div');
+      sp.style.width = '64px';
+      mainGrid.appendChild(sp);
+    }else{
+      mainGrid.appendChild(makeItem(map[an]));
+    }
+  })
+})
+lanList.forEach(e=> lanActGrid.appendChild(makeItem(e)));
+const sp = document.createElement('div');
+sp.style.width = '64px';
+lanActGrid.appendChild(sp);
+actList.forEach(e=> lanActGrid.appendChild(makeItem(e)));
+</script>
+</body>
+</html>

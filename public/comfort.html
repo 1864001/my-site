@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>心理安慰树洞</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:#f4f7fa;padding:20px}
+.back{display:inline-block;margin-bottom:12px;color:#3674ff;text-decoration:none}
+h1{text-align:center;margin-bottom:24px;color:#333}
+.box{max-width:700px;margin:0 auto;background:#fff;padding:24px;border-radius:14px;box-shadow:0 2px 10px #00000015}
+textarea{width:100%;height:140px;padding:14px;border:1px solid #ddd;border-radius:10px;font-size:16px;resize:none}
+button{margin-top:12px;padding:10px 22px;border:none;background:#3674ff;color:white;border-radius:9px;font-size:16px;cursor:pointer}
+button:hover{background:#2560dd}
+.msg{margin-top:18px;padding:16px;background:#eef5ff;border-radius:10px;color:#222}
+.record-title{margin-top:30px;margin-bottom:14px;font-size:18px;font-weight:bold}
+.item{padding:14px;border:1px solid #eee;border-radius:10px;margin-bottom:12px}
+.item p{margin-bottom:6px;color:#444}
+.item small{color:#777}
+.del{margin-top:8px;padding:6px 12px;background:#ff5555;font-size:14px}
+.empty{color:#999;text-align:center;padding:20px}
+</style>
+</head>
+<body>
+<a class="back" href="/">← 返回首页</a>
+<h1>心理安慰树洞</h1>
+<div class="box">
+  <textarea id="content" placeholder="把想说的话留在这里……"></textarea>
+  <br>
+  <button id="submitBtn">提交，获取安慰</button>
+  <div class="msg" id="replyBox" style="display:none"></div>
+
+  <div class="record-title">我的树洞</div>
+  <div id="listBox"></div>
+</div>
+
+<script>
+const replyPool = [
+  "辛苦啦，你已经撑过很多很难的时候了，真的很棒。",
+  "不用逼自己一直坚强，偶尔脆弱完全没关系。",
+  "就算今天没有变好也不要紧，慢慢来。",
+  "你的情绪值得被认真对待，你也值得被好好善待。",
+  "不必和别人比，你有属于自己的节奏。",
+  "累了就歇一会儿，停下来不是认输。",
+  "会有温柔的事情慢慢奔向你的。",
+  "你不需要做到完美，允许自己出错。",
+  "不管发生什么，你都值得被喜欢。",
+  "今天的你，已经尽力了。"
+];
+
+async function checkLogin(){
+  const res = await fetch("/api/check-login");
+  const data = await res.json();
+  if(!data.login){
+    alert("请先登录！");
+    location.href="/";
+  }
+}
+
+async function loadList(){
+  const r = await fetch("/api/treehole/list");
+  const list = await r.json();
+  const wrap = document.getElementById("listBox");
+  wrap.innerHTML = "";
+  if(list.length === 0){
+    wrap.innerHTML = `<div class="empty">还没有树洞，写下第一条心事吧</div>`;
+    return;
+  }
+  list.forEach(i=>{
+    const div = document.createElement("div");
+    div.className = "item";
+    div.innerHTML = `
+      <p><strong>心事：</strong>${escapeHtml(i.content)}</p>
+      <p><strong>安慰：</strong>${escapeHtml(i.reply)}</p>
+      <small>${i.time}</small>
+      <br>
+      <button class="del" data-id="${i.id}">删除</button>
+    `;
+    wrap.appendChild(div);
+  })
+  document.querySelectorAll(".del").forEach(b=>{
+    b.onclick = async ()=>{
+      const id = b.dataset.id;
+      await fetch("/api/treehole/del",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({id})
+      })
+      loadList();
+    }
+  })
+}
+
+function escapeHtml(str){
+  return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+document.getElementById("submitBtn").onclick = async ()=>{
+  const text = document.getElementById("content").value.trim();
+  if(!text){
+    alert("请输入内容");
+    return;
+  }
+  const reply = replyPool[Math.floor(Math.random()*replyPool.length)];
+  await fetch("/api/treehole/add",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({content:text,reply})
+  })
+  document.getElementById("replyBox").innerText = reply;
+  document.getElementById("replyBox").style.display = "block";
+  document.getElementById("content").value = "";
+  loadList();
+}
+
+(async ()=>{
+  await checkLogin();
+  await loadList();
+})()
+</script>
+</body>
+</html>

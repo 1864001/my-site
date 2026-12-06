@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>化学模拟实验室</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+:root{
+  --bg:#ffffff;
+  --text:#222222;
+  --side:#f3f6fa;
+  --card:#f8f9fc;
+  --primary:#4488ff;
+  --hover:#2b70ee;
+  --danger:#ff5555;
+  --success:#28c940;
+}
+body{
+  background: var(--bg);
+  color: var(--text);
+  padding:20px;
+  max-width:1100px;
+  margin:0 auto;
+}
+.back{
+  color:var(--primary);
+  font-size:18px;
+  cursor:pointer;
+  margin-bottom:16px;
+  display:inline-block;
+}
+h1{
+  text-align:center;
+  margin-bottom:16px;
+}
+.container{
+  display:grid;
+  grid-template-columns: 240px 1fr;
+  gap:16px;
+}
+@media (max-width:768px){
+  .container{ grid-template-columns: 1fr; }
+}
+.menu{
+  background:var(--card);
+  border-radius:14px;
+  padding:16px;
+  overflow-y:auto;
+  max-height:85vh;
+}
+.menu h3{
+  margin-bottom:10px;
+  font-size:16px;
+  color:var(--primary);
+}
+.menu button{
+  display:block;
+  width:100%;
+  border:none;
+  background:transparent;
+  text-align:left;
+  padding:8px 10px;
+  border-radius:8px;
+  cursor:pointer;
+  margin:4px 0;
+  font-size:15px;
+}
+.menu button:hover, .menu button.active{
+  background:var(--side);
+  color:var(--primary);
+}
+.lab-box{
+  background:var(--card);
+  border-radius:14px;
+  padding:16px;
+}
+canvas{
+  width:100%;
+  border:1px solid #ddd;
+  border-radius:10px;
+  background:#fff;
+}
+.ctrl-row{
+  margin-top:14px;
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  align-items:center;
+}
+.ctrl-row button{
+  padding:9px 14px;
+  border:none;
+  border-radius:8px;
+  background:var(--primary);
+  color:white;
+  cursor:pointer;
+}
+.ctrl-row button:hover{
+  background:var(--hover);
+}
+.ctrl-row input[type="range"]{
+  width:180px;
+}
+.info{
+  margin-top:12px;
+  padding:10px;
+  background:var(--side);
+  border-radius:10px;
+  font-size:15px;
+}
+.hint-empty{
+  text-align:center;
+  padding:60px 0;
+  color:#888;
+  font-size:18px;
+}
+</style>
+</head>
+<body>
+<div class="back" onclick="history.back()">← 返回首页</div>
+<h1>化学模拟实验室</h1>
+<div class="container">
+  <div class="menu">
+    <h3>气体制备</h3>
+    <button data-exp="o2kmno4">高锰酸钾制氧气</button>
+    <button data-exp="co2">制取二氧化碳</button>
+    <button data-exp="cl2">制取氯气</button>
+
+    <h3>经典反应</h3>
+    <button data-exp="nah2o">钠与水反应</button>
+    <button data-exp="cuoh2">氢气还原氧化铜</button>
+    <button data-exp="fountain">氨气喷泉实验</button>
+    <button data-exp="ester">乙酸乙酯制备</button>
+
+    <h3>电解 & 滴定</h3>
+    <button data-exp="electrolysis">电解水</button>
+    <button data-exp="titration">酸碱中和滴定</button>
+
+    <h3>安全演示</h3>
+    <button data-exp="h2so4">浓硫酸稀释</button>
+  </div>
+  <div class="lab-box">
+    <div id="placeholder" class="hint-empty">请在左侧选择一个化学实验</div>
+    <canvas id="cvs" style="display:none;"></canvas>
+    <div class="ctrl-row" id="ctrls"></div>
+    <div class="info" id="info"></div>
+  </div>
+</div>
+
+<script>
+const cvs = document.getElementById("cvs");
+const ctx = cvs.getContext("2d");
+const placeholder = document.getElementById("placeholder");
+const ctrls = document.getElementById("ctrls");
+const infoBox = document.getElementById("info");
+let animId = null;
+let expState = null;
+let running = false;
+
+const experiments = {
+  o2kmno4:{
+    title:"高锰酸钾制氧气",
+    desc:"2KMnO₄ △ K₂MnO₄ + MnO₂ + O₂↑，排水法收集氧气。",
+    reset(){
+      return { heat:false, bubble:0, collected:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      const bx = 100, by = h - 180;
+      ctx.fillStyle="#772244";
+      ctx.fillRect(bx, by + 40, 70, 35);
+      ctx.strokeStyle="#333";
+      ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.moveTo(bx+70, by+50);
+      ctx.lineTo(bx+130, by+20);
+      ctx.lineTo(bx+180, by+20);
+      ctx.lineTo(bx+180, h-60);
+      ctx.stroke();
+      ctx.fillStyle="#aaddff";
+      ctx.fillRect(200, h-140, 130, 80);
+      if(s.heat){
+        s.bubble += 0.08;
+        if(Math.sin(s.bubble) > 0.7){
+          s.collected += 1;
+        }
+        ctx.fillStyle="#ffdd44";
+        ctx.beginPath();
+        ctx.arc(bx+35, by+85, 18, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle="#ffffff";
+        for(let i=0;i<6;i++){
+          const ba = s.bubble + i * 0.9;
+          ctx.beginPath();
+          ctx.arc(185 + Math.sin(ba)*4, h - 70 - (ba*8)%60, 5, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }
+      infoBox.innerText = s.heat
+        ? `正在加热产气，收集气泡：${s.collected}`
+        : "点击开始加热，高锰酸钾受热分解放出氧气";
+    },
+    makeUI(){
+      return `<button id="start">开始加热</button><button id="rst">重置装置</button>`;
+    },
+    bindUI(s){
+      document.getElementById("start").onclick = ()=> running = s.heat = true;
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.o2kmno4.reset(); running = false; }
+    }
+  },
+  co2:{
+    title:"制取二氧化碳",
+    desc:"CaCO₃ + 2HCl = CaCl₂ + H₂O + CO₂↑，向上排空气收集。",
+    reset(){
+      return { react:false, bubble:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle="#333"; ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.arc(120, h-110, 45, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.fillStyle="#dddddd";
+      ctx.beginPath();
+      ctx.arc(120, h-110, 35, 0, Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(160, h-110);
+      ctx.lineTo(260, h-160);
+      ctx.stroke();
+      ctx.strokeRect(260, h-220, 70, 110);
+      if(s.react){
+        s.bubble += 0.11;
+        ctx.fillStyle="#ffffff";
+        for(let i=0;i<5;i++){
+          const bb = s.bubble + i;
+          ctx.beginPath();
+          ctx.arc(100 + (i*12)%40, h - 120 - (bb*7)%50, 6, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }
+      infoBox.innerText = s.react ? "碳酸钙和盐酸反应，生成 CO₂" : "启动反应";
+    },
+    makeUI(){
+      return `<button id="go">滴加盐酸</button><button id="rst">重置</button>`;
+    },
+    bindUI(s){
+      document.getElementById("go").onclick = ()=> running = s.react = true;
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.co2.reset(); running = false; }
+    }
+  },
+  nah2o:{
+    title:"钠与水反应",
+    desc:"2Na + 2H₂O = 2NaOH + H₂↑；浮、熔、游、响、红。",
+    reset(){
+      return { run:false, naX:140, naY:180, fire:0, color:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle="#222"; ctx.lineWidth=2;
+      ctx.strokeRect(80, h-200, 200, 130);
+      ctx.fillStyle="#77bbff";
+      ctx.fillRect(82, h-140, 196, 68);
+      if(s.run){
+        s.naX += Math.sin(Date.now()/160)*2.2;
+        s.fire += 0.13;
+        s.color = Math.min(1, s.color + 0.012);
+        ctx.fillStyle="#ffdd22";
+        ctx.beginPath();
+        ctx.arc(s.naX, h - 148, 12, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255,80,120,${s.color})`;
+        ctx.fillRect(82, h-140, 196, 68);
+      }else{
+        ctx.fillStyle="#ffdd22";
+        ctx.beginPath();
+        ctx.arc(130, h - 155, 11, 0, Math.PI*2);
+        ctx.fill();
+      }
+      infoBox.innerText = s.run
+        ? "钠：浮在水面、熔化、游动，生成碱性物质使酚酞变红"
+        : "投入金属钠，观察浮熔游响红";
+    },
+    makeUI(){
+      return `<button id="drop">投入钠块</button><button id="rst">重置烧杯</button>`;
+    },
+    bindUI(s){
+      document.getElementById("drop").onclick = ()=> running = s.run = true;
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.nah2o.reset(); running = false; }
+    }
+  },
+  cuoh2:{
+    title:"氢气还原氧化铜",
+    desc:"H₂ + CuO △ Cu + H₂O；黑色固体逐渐变红。",
+    reset(){
+      return { run:false, red:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle="#333"; ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.moveTo(60, h-140);
+      ctx.lineTo(240, h-140);
+      ctx.stroke();
+      const ratio = s.red;
+      ctx.fillStyle = `rgb(${60 + ratio*180}, ${30}, ${30})`;
+      ctx.fillRect(130, h-165, 55, 45);
+      if(s.run){
+        s.red = Math.min(255, s.red + 1.4);
+        ctx.fillStyle="#ddddff";
+        for(let i=0;i<4;i++){
+          ctx.beginPath();
+          ctx.arc(90 + i*22, h - 145 - ((Date.now()/80 + i*2) % 45), 4, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }
+      infoBox.innerText = `还原进度：${(s.red/2.55).toFixed(0)}%，黑色 CuO → 红色 Cu`;
+    },
+    makeUI(){
+      return `<button id="feed">通入氢气并加热</button><button id="rst">重置</button>`;
+    },
+    bindUI(s){
+      document.getElementById("feed").onclick = ()=> running = s.run = true;
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.cuoh2.reset(); running = false; }
+    }
+  },
+  electrolysis:{
+    title:"电解水",
+    desc:"2H₂O 通电 2H₂↑ + O₂↑；氢气体积约为氧气两倍。",
+    reset(){
+      return { on:false, h2:0, o2:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle="#333"; ctx.lineWidth=2;
+      ctx.strokeRect(90, h-210, 180, 140);
+      ctx.fillStyle="#88ccff";
+      ctx.fillRect(92, h-160, 176, 88);
+      ctx.fillStyle="#222222";
+      ctx.fillRect(120, h-180, 12, 70);
+      ctx.fillRect(210, h-180, 12, 70);
+      if(s.on){
+        s.h2 += 0.14;
+        s.o2 += 0.07;
+        ctx.fillStyle="#ffffff";
+        for(let i=0;i<6;i++){
+          ctx.beginPath();
+          ctx.arc(126, h - 120 - ((s.h2 + i) % 65), 5, 0, Math.PI*2);
+          ctx.fill();
+        }
+        for(let i=0;i<3;i++){
+          ctx.beginPath();
+          ctx.arc(216, h - 120 - ((s.o2 + i) % 65), 5, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }
+      infoBox.innerText = `负极 H₂：${s.h2.toFixed(0)}，正极 O₂：${s.o2.toFixed(0)}，体积比 ≈ 2:1`;
+    },
+    makeUI(){
+      return `<button id="power">接通电源</button><button id="rst">重置</button>`;
+    },
+    bindUI(s){
+      document.getElementById("power").onclick = ()=> running = s.on = true;
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.electrolysis.reset(); running = false; }
+    }
+  },
+  titration:{
+    title:"酸碱中和滴定",
+    desc:"强酸滴定强碱，酚酞作指示剂，终点由红变无色。",
+    reset(){
+      return { drop:false, ph:11.5 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle="#333"; ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.moveTo(160, 40);
+      ctx.lineTo(160, h - 130);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(140, h-130);
+      ctx.lineTo(200, h-130);
+      ctx.lineTo(185, h-70);
+      ctx.lineTo(155, h-70);
+      ctx.closePath();
+      ctx.stroke();
+      const col = s.ph > 8.2 ? "#ff6699" : "#ffffff";
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(157, h-72);
+      ctx.lineTo(183, h-72);
+      ctx.lineTo(175, h-115);
+      ctx.lineTo(165, h-115);
+      ctx.closePath();
+      ctx.fill();
+      if(s.drop){
+        s.ph = Math.max(1, s.ph - 0.045);
+        ctx.fillStyle="#ffdd44";
+        ctx.beginPath();
+        ctx.arc(160, h - 142, 6, 0, Math.PI*2);
+        ctx.fill();
+      }
+      infoBox.innerText = `pH = ${s.ph.toFixed(2)}；变色点 pH≈8.2（酚酞）`;
+    },
+    makeUI(){
+      return `<button id="tit">开始滴加酸</button><button id="rst">重置锥形瓶</button>`;
+    },
+    bindUI(s){
+      document.getElementById("tit").onclick = ()=> running = s.drop = true;
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.titration.reset(); running = false; }
+    }
+  },
+  fountain:{
+    title:"氨气喷泉实验",
+    desc:"NH₃极易溶于水，内部压强迅速减小，形成喷泉。",
+    reset(){
+      return { go:false, height:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle="#333"; ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.arc(170, 120, 65, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(170, 185);
+      ctx.lineTo(170, h - 100);
+      ctx.stroke();
+      ctx.strokeRect(120, h-110, 100, 50);
+      if(s.go){
+        s.height = Math.min(125, s.height + 1.8);
+        ctx.fillStyle="#ff5577";
+        ctx.beginPath();
+        ctx.moveTo(170 - s.height * 0.35, 120 + s.height);
+        ctx.quadraticCurveTo(170, 120, 170 + s.height * 0.35, 120 + s.height);
+        ctx.lineTo(170 + s.height * 0.2, 120 + s.height + 35);
+        ctx.lineTo(170 - s.height * 0.2, 120 + s.height + 35);
+        ctx.closePath();
+        ctx.fill();
+      }
+      infoBox.innerText = s.go ? "红色喷泉正在向上涌入圆底烧瓶" : "挤压胶头滴管，引发喷泉";
+    },
+    makeUI(){
+      return `<button id="trigger">挤压胶头滴管</button><button id="rst">重置装置</button>`;
+    },
+    bindUI(s){
+      document.getElementById("trigger").onclick = ()=> running = s.go = true;
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.fountain.reset(); running = false; }
+    }
+  },
+  ester:{
+    title:"乙酸乙酯制备",
+    desc:"乙酸 + 乙醇，浓硫酸催化加热，生成果香酯。",
+    reset(){
+      return { heat:false, vapor:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle="#333"; ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.arc(130, h-150, 42, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(170, h-150);
+      ctx.lineTo(260, h-220);
+      ctx.lineTo(310, h-220);
+      ctx.lineTo(310, h-120);
+      ctx.stroke();
+      if(s.heat){
+        s.vapor += 0.09;
+        ctx.fillStyle="#ffaa44";
+        ctx.beginPath();
+        ctx.arc(130, h - 90, 16, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle="#dddddd";
+        for(let i=0;i<5;i++){
+          const vp = s.vapor + i;
+          ctx.beginPath();
+          ctx.arc(155 + i*14, h - 170 - (vp * 60) % 80, 5, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }
+      infoBox.innerText = "CH₃COOH + C₂H₅OH ⇌ CH₃COOC₂H₅ + H₂O，浓硫酸催化吸水";
+    },
+    makeUI(){
+      return `<button id="heat">加热试管</button><button id="rst">重置</button>`;
+    },
+    bindUI(s){
+      document.getElementById("heat").onclick = ()=> running = s.heat = true;
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.ester.reset(); running = false; }
+    }
+  },
+  cl2:{
+    title:"制取氯气（仿真）",
+    desc:"MnO₂ + 4HCl(浓) △ MnCl₂ + Cl₂↑ + 2H₂O，有毒，仅模拟。",
+    reset(){
+      return { run:false, gas:0 };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle="#333"; ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.arc(110, h-130, 40, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(150, h-130);
+      ctx.lineTo(240, h-180);
+      ctx.lineTo(300, h-180);
+      ctx.lineTo(300, h-110);
+      ctx.stroke();
+      if(s.run){
+        s.gas += 0.07;
+        ctx.fillStyle="#88ddaa";
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath();
+        ctx.arc(300, h-135, 45, 0, Math.PI*2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      infoBox.innerText = "⚠️ 氯气有毒，本程序仅虚拟仿真，严禁课堂私自操作";
+    },
+    makeUI(){
+      return `<button id="start">加热</button><button id="rst">重置</button>`;
+    },
+    bindUI(s){
+      document.getElementById("start").onclick = ()=> running = s.run = true;
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.cl2.reset(); running = false; }
+    }
+  },
+  h2so4:{
+    title:"浓硫酸稀释",
+    desc:"必须酸入水；如果水入酸，局部沸腾飞溅（危险演示）。",
+    reset(){
+      return { pour:false, explode:false };
+    },
+    draw(s){
+      const w = cvs.width, h = cvs.height;
+      ctx.fillStyle="#fff"; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle="#333"; ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.moveTo(110, h-190);
+      ctx.lineTo(90, h-90);
+      ctx.lineTo(210, h-90);
+      ctx.lineTo(190, h-190);
+      ctx.stroke();
+      ctx.fillStyle="#bbddff";
+      ctx.fillRect(96, h-130, 108, 36);
+      if(s.pour){
+        if(s.explode){
+          ctx.fillStyle="#ff7744";
+          for(let i=0;i<12;i++){
+            ctx.beginPath();
+            ctx.arc(150 + (Math.random()-0.5)*70, h - 120 - Math.random()*70, 6, 0, Math.PI*2);
+            ctx.fill();
+          }
+          infoBox.innerText = "❌ 水倒入浓硫酸，剧烈沸腾，液体飞溅！正确操作：酸沿杯壁缓慢入水。";
+        }else{
+          ctx.fillStyle="#ffdd77";
+          ctx.beginPath();
+          ctx.moveTo(144, h - 195);
+          ctx.lineTo(156, h - 195);
+          ctx.lineTo(152, h - 132);
+          ctx.lineTo(148, h - 132);
+          ctx.closePath();
+          ctx.fill();
+          infoBox.innerText = "✅ 浓硫酸沿烧杯壁缓慢注入水中，不断搅拌";
+        }
+      }else{
+        infoBox.innerText = "选择注入方式进行模拟演示";
+      }
+    },
+    makeUI(){
+      return `<button id="safe">酸入水（正确）</button><button id="danger">水入酸（危险模拟）</button><button id="rst">重置烧杯</button>`;
+    },
+    bindUI(s){
+      document.getElementById("safe").onclick = ()=>{ running = s.pour = true; s.explode = false; };
+      document.getElementById("danger").onclick = ()=>{ running = s.pour = true; s.explode = true; };
+      document.getElementById("rst").onclick = ()=>{ expState = experiments.h2so4.reset(); running = false; }
+    }
+  }
+};
+
+let currentExpKey = null;
+
+function selectExperiment(key){
+  cancelAnimationFrame(animId);
+  currentExpKey = key;
+  const exp = experiments[key];
+  expState = exp.reset();
+  running = false;
+  placeholder.style.display = "none";
+  cvs.style.display = "block";
+  cvs.width = 760; cvs.height = 420;
+  ctrls.innerHTML = exp.makeUI(expState);
+  exp.bindUI(expState);
+  infoBox.innerText = exp.desc;
+  renderFrame();
+}
+
+function renderFrame(){
+  if(!currentExpKey) return;
+  const exp = experiments[currentExpKey];
+  exp.draw(expState);
+  animId = requestAnimationFrame(renderFrame);
+}
+
+document.querySelectorAll(".menu button").forEach(btn=>{
+  btn.onclick = ()=>{
+    document.querySelectorAll(".menu button").forEach(b=> b.classList.remove("active"));
+    btn.classList.add("active");
+    selectExperiment(btn.dataset.exp);
+  }
+})
+</script>
+</body>
+</html>

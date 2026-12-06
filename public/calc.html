@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>计算器｜fx-991CN CW</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:#f4f7fa;padding:20px}
+.back{display:inline-block;margin-bottom:12px;color:#3674ff;text-decoration:none}
+h1{text-align:center;margin-bottom:16px;color:#333;font-size:20px}
+.wrap{max-width:460px;margin:0 auto}
+.calc{
+  background:#222;
+  padding:16px;
+  border-radius:16px;
+  box-shadow:0 6px 18px #00000028;
+}
+.screen{
+  background:#d6e8d6;
+  color:#111;
+  padding:14px;
+  border-radius:8px;
+  margin-bottom:14px;
+  min-height:110px;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+  word-break:break-all;
+}
+.exp{font-size:17px;color:#333;min-height:22px}
+.out{font-size:32px;font-weight:bold;margin-top:4px}
+.grid{
+  display:grid;
+  grid-template-columns: repeat(5,1fr);
+  gap:7px;
+}
+button{
+  padding:12px 4px;
+  border:none;
+  border-radius:8px;
+  font-size:14px;
+  cursor:pointer;
+}
+.btn-gray{background:#444;color:#fff}
+.btn-orange{background:#e07020;color:white}
+.btn-blue{background:#2969b0;color:white}
+.btn-num{background:#555;color:#fff}
+.btn-green{background:#289b58;color:#fff}
+button:active{opacity:0.85}
+.info{text-align:center;margin-top:14px;color:#555;font-size:14px}
+.modal{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.55);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index:99;
+}
+.modal-box{
+  background:#fff;
+  padding:20px;
+  border-radius:12px;
+  width:90%;
+  max-width:400px;
+  max-height:80vh;
+  overflow:auto;
+}
+.modal-box h3{margin-bottom:12px}
+.modal-box button{margin:4px}
+</style>
+</head>
+<body>
+<a class="back" href="/">← 返回首页</a>
+<h1>计算器</h1>
+<div class="wrap">
+  <div class="calc">
+    <div class="screen">
+      <div class="exp" id="expr"></div>
+      <div class="out" id="res">0</div>
+    </div>
+    <div class="grid">
+      <button class="btn-gray" onclick="ins('sin(')">sin</button>
+      <button class="btn-gray" onclick="ins('cos(')">cos</button>
+      <button class="btn-gray" onclick="ins('tan(')">tan</button>
+      <button class="btn-gray" onclick="ins('log(')">log</button>
+      <button class="btn-gray" onclick="ins('ln(')">ln</button>
+
+      <button class="btn-gray" onclick="ins('√(')">√</button>
+      <button class="btn-gray" onclick="ins('^')">^</button>
+      <button class="btn-gray" onclick="ins('!')">x!</button>
+      <button class="btn-gray" onclick="ins('π')">π</button>
+      <button class="btn-gray" onclick="ins('e')">e</button>
+
+      <button class="btn-orange" onclick="clearAll()">AC</button>
+      <button class="btn-orange" onclick="backspace()">⌫</button>
+      <button class="btn-gray" onclick="ins('(')">(</button>
+      <button class="btn-gray" onclick="ins(')')">)</button>
+      <button class="btn-green" onclick="openEquation()">解方程</button>
+
+      <button class="btn-num" onclick="ins('7')">7</button>
+      <button class="btn-num" onclick="ins('8')">8</button>
+      <button class="btn-num" onclick="ins('9')">9</button>
+      <button class="btn-gray" onclick="ins('/')">÷</button>
+      <button class="btn-green" onclick="openConst()">常量</button>
+
+      <button class="btn-num" onclick="ins('4')">4</button>
+      <button class="btn-num" onclick="ins('5')">5</button>
+      <button class="btn-num" onclick="ins('6')">6</button>
+      <button class="btn-gray" onclick="ins('*')">×</button>
+      <button class="btn-gray" onclick="ins('-')">−</button>
+
+      <button class="btn-num" onclick="ins('1')">1</button>
+      <button class="btn-num" onclick="ins('2')">2</button>
+      <button class="btn-num" onclick="ins('3')">3</button>
+      <button class="btn-gray" onclick="ins('+')">+</button>
+      <button class="btn-gray" onclick="ins('Ans')">Ans</button>
+
+      <button class="btn-num" onclick="ins('0')">0</button>
+      <button class="btn-num" onclick="ins('.')">.</button>
+      <button class="btn-gray" onclick="ins('frac()')">分数</button>
+      <button class="btn-blue" onclick="calc()">=</button>
+      <button class="btn-gray" onclick="toggleDeg()">DEG</button>
+
+      <button class="btn-green" style="grid-column: span 5" onclick="linearReg()">线性回归 y=ax+b</button>
+    </div>
+  </div>
+</div>
+<div class="info">DEG/RAD｜线性回归｜方程｜物理常量</div>
+
+<div class="modal" id="eqModal">
+  <div class="modal-box">
+    <h3>解方程</h3>
+    <button class="btn-blue" onclick="solveLin()">一元一次 ax+b=0</button>
+    <button class="btn-blue" onclick="solveQuad()">一元二次 ax²+bx+c=0</button>
+    <button class="btn-blue" onclick="solveCubic()">一元三次 ax³+bx²+cx+d=0</button>
+    <br><br>
+    <button class="btn-orange" onclick="closeEquation()">关闭</button>
+  </div>
+</div>
+
+<div class="modal" id="constModal">
+  <div class="modal-box">
+    <h3>科学常量</h3>
+    <button onclick="ins('6.67430e-11')">G 引力常量</button>
+    <button onclick="ins('299792458')">c 光速</button>
+    <button onclick="ins('6.62607015e-34')">h 普朗克</button>
+    <button onclick="ins('1.602176634e-19')">e 元电荷</button>
+    <button onclick="ins('9.1093837015e-31')">me 电子质量</button>
+    <button onclick="ins('1.67262192369e-27')">mp 质子质量</button>
+    <button onclick="ins('6.02214076e23')">NA 阿伏伽德罗</button>
+    <button onclick="ins('8.314462618')">R 气体常量</button>
+    <button onclick="ins('1.380649e-23')">k 玻尔兹曼</button>
+    <br><br>
+    <button class="btn-orange" onclick="closeConst()">关闭</button>
+  </div>
+</div>
+
+<script>
+let expression = '';
+let ans = 0;
+let deg = true;
+
+const exprEl = document.getElementById('expr');
+const resEl  = document.getElementById('res');
+
+function render(){
+  exprEl.innerText = expression || '';
+}
+function ins(s){
+  expression += s;
+  render();
+}
+function clearAll(){
+  expression = '';
+  resEl.innerText = '0';
+  render();
+}
+function backspace(){
+  expression = expression.slice(0,-1);
+  render();
+}
+function toggleDeg(){
+  deg = !deg;
+  event.target.innerText = deg ? 'DEG' : 'RAD';
+}
+
+function fact(n){
+  if(!Number.isInteger(n) || n < 0) return NaN;
+  let r = 1;
+  for(let i = 2; i <= n; i++) r *= i;
+  return r;
+}
+function frac(a,b){
+  if(b === undefined) return a;
+  return a / b;
+}
+
+function safeEval(str){
+  let s = str
+    .replace(/×/g,'*')
+    .replace(/÷/g,'/')
+    .replace(/−/g,'-')
+    .replace(/Ans/g, ans)
+    .replace(/π/g, Math.PI)
+    .replace(/e/g, Math.E)
+    .replace(/√\(/g, 'Math.sqrt(')
+    .replace(/ln\(/g, 'Math.log(')
+    .replace(/log\(/g, 'Math.log10(')
+    .replace(/frac\(/g, 'frac(');
+
+  if(deg){
+    s = s.replace(/sin\(/g, 'Math.sin(Math.PI/180 * ')
+         .replace(/cos\(/g, 'Math.cos(Math.PI/180 * ')
+         .replace(/tan\(/g, 'Math.tan(Math.PI/180 * ');
+  }else{
+    s = s.replace(/sin\(/g, 'Math.sin(')
+         .replace(/cos\(/g, 'Math.cos(')
+         .replace(/tan\(/g, 'Math.tan(');
+  }
+  return eval(s);
+}
+
+function calc(){
+  try{
+    if(!expression.trim()) return;
+    let v = safeEval(expression);
+    if(!isFinite(v)) throw 1;
+    ans = v;
+    if(Math.abs(v - Math.round(v)) < 1e-12) v = Math.round(v);
+    resEl.innerText = String(v);
+  }catch(e){
+    resEl.innerText = 'Math ERROR';
+  }
+}
+
+function openEquation(){ document.getElementById('eqModal').style.display='flex'; }
+function closeEquation(){ document.getElementById('eqModal').style.display='none'; }
+function openConst(){ document.getElementById('constModal').style.display='flex'; }
+function closeConst(){ document.getElementById('constModal').style.display='none'; }
+
+// 一元一次
+function solveLin(){
+  closeEquation();
+  const a = parseFloat(prompt('ax + b = 0\n输入 a：'));
+  const b = parseFloat(prompt('输入 b：'));
+  if(isNaN(a)||isNaN(b)) return alert('无效数字');
+  if(Math.abs(a) < 1e-12){
+    resEl.innerText = Math.abs(b) < 1e-12 ? '无穷多解' : '无解';
+    return;
+  }
+  const x = -b / a; ans = x;
+  resEl.innerText = 'x = ' + x;
+  expression = ''; render();
+}
+
+// 一元二次
+function solveQuad(){
+  closeEquation();
+  const a = parseFloat(prompt('ax²+bx+c=0\n输入 a：'));
+  const b = parseFloat(prompt('输入 b：'));
+  const c = parseFloat(prompt('输入 c：'));
+  if(isNaN(a)||isNaN(b)||isNaN(c)) return alert('无效数字');
+  if(Math.abs(a) < 1e-12) return alert('不是二次方程');
+  const delta = b*b - 4*a*c;
+  if(delta < 0){
+    const re = -b/(2*a);
+    const im = Math.sqrt(-delta)/(2*a);
+    resEl.innerText = `x₁=${re}+${im}i , x₂=${re}-${im}i`;
+  }else{
+    const x1 = (-b + Math.sqrt(delta)) / (2*a);
+    const x2 = (-b - Math.sqrt(delta)) / (2*a);
+    resEl.innerText = `x₁=${x1}, x₂=${x2}`;
+  }
+  ans = NaN; expression = ''; render();
+}
+
+// 一元三次（修复版）
+function solveCubic(){
+  closeEquation();
+  const a = parseFloat(prompt('ax³+bx²+cx+d=0\n输入 a：'));
+  const b = parseFloat(prompt('输入 b：'));
+  const c = parseFloat(prompt('输入 c：'));
+  const d = parseFloat(prompt('输入 d：'));
+  if(isNaN(a)||isNaN(b)||isNaN(c)||isNaN(d)) return alert('无效数字');
+  if(Math.abs(a) < 1e-12) return alert('不是三次方程');
+  const A = b/a, B = c/a, C = d/a;
+  const p = B - A*A/3;
+  const q = C - A*B/3 + 2*A*A*A/27;
+  const delta = (q/2)*(q/2) + Math.pow(p/3, 3);
+  let roots = [];
+  if(delta > 1e-12){
+    const u = Math.cbrt(-q/2 + Math.sqrt(delta));
+    const v = Math.cbrt(-q/2 - Math.sqrt(delta));
+    const r = u + v - A/3;
+    roots.push(r);
+  }else if(Math.abs(delta) < 1e-12){
+    const u = Math.cbrt(-q/2);
+    roots.push(2*u - A/3, -u - A/3);
+  }else{
+    const rad = Math.sqrt(Math.pow(-p/3, 3));
+    let arg = (-q / 2) / rad;
+    arg = Math.max(-1, Math.min(1, arg));
+    const th = Math.acos(arg);
+    for(let k = 0; k < 3; k++){
+      const r = 2 * Math.sqrt(-p/3) * Math.cos((th - 2 * Math.PI * k) / 3) - A / 3;
+      roots.push(r);
+    }
+  }
+  resEl.innerText = roots.map(x => x.toFixed(8)).join(' ; ');
+  expression = ''; render();
+}
+
+// 线性回归 y = a x + b
+function linearReg(){
+  const raw = prompt('输入多组 x,y，一行一组，逗号隔开\n示例：\n1,2\n2,4\n3,5');
+  if(!raw) return;
+  const lines = raw.trim().split('\n');
+  const xs = [], ys = [];
+  for(const line of lines){
+    const [sx,sy] = line.split(',');
+    const x = parseFloat(sx), y = parseFloat(sy);
+    if(!isNaN(x) && !isNaN(y)){ xs.push(x); ys.push(y); }
+  }
+  if(xs.length < 2) return alert('至少两组数据');
+  const n = xs.length;
+  let sumx=0,sumy=0,sumxy=0,sumx2=0,sumy2=0;
+  for(let i=0;i<n;i++){
+    sumx += xs[i]; sumy += ys[i];
+    sumxy += xs[i]*ys[i];
+    sumx2 += xs[i]*xs[i];
+    sumy2 += ys[i]*ys[i];
+  }
+  const a = (n*sumxy - sumx*sumy) / (n*sumx2 - sumx*sumx);
+  const b = (sumy - a * sumx) / n;
+  const rNum = n*sumxy - sumx*sumy;
+  const rDen = Math.sqrt((n*sumx2-sumx*sumx)*(n*sumy2-sumy*sumy));
+  const r = rDen === 0 ? 0 : rNum / rDen;
+  resEl.innerText = `a=${a.toFixed(6)}, b=${b.toFixed(6)}, r=${r.toFixed(6)}`;
+  ans = a;
+  expression = ''; render();
+}
+</script>
+</body>
+</html>

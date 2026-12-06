@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>注册</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+body{background:var(--bg, #fff);color:var(--text, #222);padding:40px;max-width:420px;margin:0 auto;}
+h1{margin-bottom:20px;}
+input{width:100%;padding:10px 12px;margin:8px 0;border:1px solid #ddd;border-radius:6px;}
+button{width:100%;padding:10px;border:none;border-radius:6px;background:#4488ff;color:#fff;cursor:pointer;margin-top:8px;}
+button:hover{background:#2b70ee;}
+a{display:block;text-align:center;margin-top:14px;color:#4488ff;text-decoration:none;}
+</style>
+</head>
+<body>
+<h1>注册账号</h1>
+<input id="un" placeholder="用户名">
+<input id="pwd" type="password" placeholder="密码">
+<button onclick="doReg()">注册</button>
+<a href="login.html">已有账号，去登录</a>
+<script>
+async function doReg(){
+  const username = document.getElementById('un').value.trim();
+  const password = document.getElementById('pwd').value.trim();
+  const res = await fetch('/api/register', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    credentials:'include',
+    body:JSON.stringify({ username, password })
+  });
+  const ret = await res.json();
+  if(ret.ok){
+    alert('注册成功，请登录');
+    location.href='login.html';
+  }else alert(ret.msg);
+}
+</script>
+</body>
+</html>

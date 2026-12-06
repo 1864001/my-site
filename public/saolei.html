@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>扫雷 - 2904 官网</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+:root{
+  --bg:#ffffff;
+  --text:#222;
+  --side:#f3f6fa;
+  --card:#f8f9fc;
+  --primary:#4488ff;
+  --hover:#2b70ee;
+  --border:#ddd;
+  --dropdown:#fff;
+}
+.theme-white{
+  --bg:#ffffff;--text:#222;--side:#f3f6fa;--card:#f8f9fc;--primary:#4488ff;--hover:#2b70ee;--border:#ddd;--dropdown:#fff;
+}
+.theme-dark{
+  --bg:#161b26;--text:#e9eef5;--side:#1c2230;--card:#212836;--primary:#58a6ff;--hover:#3989e8;--border:#303846;--dropdown:#212836;
+}
+.theme-green{
+  --bg:#f2faf5;--text:#183b2c;--side:#e2f4ec;--card:#eaf7f1;--primary:#24a368;--hover:#19804f;--border:#b9ddcb;--dropdown:#fff;
+}
+.theme-purple{
+  --bg:#f7f4fc;--text:#2e2442;--side:#ede6f8;--card:#f0ebfa;--primary:#8b5cf6;--hover:#6d3fe0;--border:#d9cff0;--dropdown:#fff;
+}
+.theme-sand{
+  --bg:#fcf8ef;--text:#4b3c27;--side:#f7eedb;--card:#f9f2e3;--primary:#c48b3d;--hover:#a5702b;--border:#e4d4b3;--dropdown:#fff;
+}
+.theme-rose{
+  --bg:#fdf3f6;--text:#44202c;--side:#f9e5ec;--card:#fbeaf0;--primary:#e05b82;--hover:#c73c66;--border:#f2c9d6;--dropdown:#fff;
+}
+.theme-ocean{
+  --bg:#f0f7fc;--text:#19364e;--side:#e0effa;--card:#e8f3fb;--primary:#2384c6;--hover:#17679e;--border:#b6d7ec;--dropdown:#fff;
+}
+
+body{
+  background: var(--bg);
+  color: var(--text);
+  padding: 0;
+}
+/* 导航栏，和你官网保持一致 */
+.nav-bar{
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+  display:flex;
+  align-items:center;
+  gap:16px;
+}
+.nav-bar a{
+  color: var(--primary);
+  text-decoration:none;
+  font-weight:500;
+}
+.nav-bar a:hover{
+  color: var(--hover);
+}
+.nav-title{
+  font-size:18px;
+  font-weight:bold;
+  margin-right:auto;
+}
+.wrap{
+  padding:24px 16px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+h1{
+  color: var(--primary);
+  margin-bottom:16px;
+  font-size:28px;
+}
+.panel{
+  display:flex;
+  gap:12px;
+  align-items:center;
+  margin-bottom:14px;
+  flex-wrap:wrap;
+  justify-content:center;
+}
+button,select{
+  padding:8px 12px;
+  border-radius:8px;
+  border:1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor:pointer;
+  font-size:15px;
+  transition: 0.15s;
+}
+button:hover{
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.info{
+  margin-bottom:14px;
+  background: var(--card);
+  padding:10px 18px;
+  border-radius:10px;
+  border:1px solid var(--border);
+}
+#board{
+  display:grid;
+  gap:2px;
+  background: var(--border);
+  padding:2px;
+  border-radius:8px;
+}
+.cell{
+  width:28px;
+  height:28px;
+  background: var(--side);
+  border-radius:3px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:bold;
+  cursor:pointer;
+  user-select:none;
+  font-size:16px;
+  transition:0.08s;
+}
+.cell:hover:not(.open):not(.flag){
+  filter: brightness(0.96);
+}
+.cell.open{
+  background: var(--bg);
+  border:none;
+}
+.cell.flag{
+  color:#e53e3e;
+}
+.cell.mine{
+  background:#fecaca;
+  color:#c53030;
+}
+.num1{color:#3182ce}
+.num2{color:#38a169}
+.num3{color:#e53e3e}
+.num4{color:#553c9a}
+.num5{color:#9b2c2c}
+.num6{color:#319795}
+.num7{color:#2d3748}
+.num8{color:#718096}
+</style>
+</head>
+<body>
+<div class="nav-bar">
+  <span class="nav-title">2904 班官网</span>
+  <a href="/">首页</a>
+  <a href="/tools">工具集</a>
+  <a href="/games">游戏</a>
+  <a href="javascript:switchTheme()">切换主题</a>
+</div>
+<div class="wrap">
+  <h1>扫雷</h1>
+  <div class="panel">
+    <select id="level">
+      <option value="easy">简单 9×9｜10雷</option>
+      <option value="mid">中等 16×16｜40雷</option>
+      <option value="hard">困难 16×30｜99雷</option>
+    </select>
+    <button id="restart">重新开始</button>
+  </div>
+  <div class="info">剩余雷数：<span id="mineCount"></span>｜用时：<span id="timer">0</span> s</div>
+  <div id="board"></div>
+</div>
+
+<script>
+// 主题列表，和官网同步
+const themeList = ["theme-white","theme-dark","theme-green","theme-purple","theme-sand","theme-rose","theme-ocean"];
+function getCurrentTheme(){
+  for(const t of themeList){
+    if(document.body.classList.contains(t)) return t;
+  }
+  return "theme-white";
+}
+function switchTheme(){
+  let idx = themeList.indexOf(getCurrentTheme());
+  idx = (idx + 1) % themeList.length;
+  document.body.className = "";
+  document.body.classList.add(themeList[idx]);
+  localStorage.setItem("site-theme", themeList[idx]);
+}
+(function loadTheme(){
+  const saved = localStorage.getItem("site-theme");
+  if(saved && themeList.includes(saved)){
+    document.body.classList.add(saved);
+  }else{
+    document.body.classList.add("theme-white");
+  }
+})();
+
+const boardEl = document.getElementById('board');
+const mineCountEl = document.getElementById('mineCount');
+const timerEl = document.getElementById('timer');
+const levelSel = document.getElementById('level');
+const restartBtn = document.getElementById('restart');
+
+let rows, cols, mineTotal;
+let grid;
+let opened;
+let flagCount;
+let gameOver;
+let timerId;
+let time;
+
+function setLevel(){
+  const lv = levelSel.value;
+  if(lv === 'easy'){ rows=9; cols=9; mineTotal=10; }
+  else if(lv === 'mid'){ rows=16; cols=16; mineTotal=40; }
+  else { rows=16; cols=30; mineTotal=99; }
+}
+
+function init(){
+  setLevel();
+  gameOver = false;
+  flagCount = 0;
+  opened = 0;
+  time = 0;
+  clearInterval(timerId);
+  timerEl.textContent = '0';
+  grid = Array.from({length:rows}, ()=>Array(cols).fill(0));
+  placeMines();
+  calcAll();
+  render();
+  mineCountEl.textContent = mineTotal - flagCount;
+}
+
+function placeMines(){
+  let placed = 0;
+  while(placed < mineTotal){
+    const r = Math.floor(Math.random()*rows);
+    const c = Math.floor(Math.random()*cols);
+    if(grid[r][c] !== -1){
+      grid[r][c] = -1;
+      placed++;
+    }
+  }
+}
+
+function calcAll(){
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      if(grid[r][c] === -1) continue;
+      grid[r][c] = countAround(r,c);
+    }
+  }
+}
+
+function countAround(r,c){
+  let n = 0;
+  for(let dr=-1;dr<=1;dr++){
+    for(let dc=-1;dc<=1;dc++){
+      if(dr===0&&dc===0) continue;
+      const nr = r+dr, nc = c+dc;
+      if(nr>=0 && nr<rows && nc>=0 && nc<cols && grid[nr][nc]===-1) n++;
+    }
+  }
+  return n;
+}
+
+function render(){
+  boardEl.style.gridTemplateColumns = `repeat(${cols}, 28px)`;
+  boardEl.innerHTML = '';
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const div = document.createElement('div');
+      div.className = 'cell';
+      div.dataset.r = r;
+      div.dataset.c = c;
+      drawCell(div, r, c);
+      div.addEventListener('click', ()=>leftClick(r,c));
+      div.addEventListener('contextmenu', e=>{
+        e.preventDefault();
+        rightClick(r,c);
+      });
+      boardEl.appendChild(div);
+    }
+  }
+}
+
+function drawCell(el, r, c){
+  const v = grid[r][c];
+  if(el.classList.contains('open')){
+    el.classList.add('open');
+    if(v === -1){
+      el.classList.add('mine');
+      el.textContent = '💣';
+    }else if(v>0){
+      el.textContent = v;
+      el.className = 'cell open num'+v;
+    }else{
+      el.textContent = '';
+    }
+  }else if(el.classList.contains('flag')){
+    el.textContent = '🚩';
+  }else{
+    el.textContent = '';
+  }
+}
+
+function startTimer(){
+  timerId = setInterval(()=>{
+    time++;
+    timerEl.textContent = time;
+  },1000);
+}
+
+function leftClick(r,c){
+  if(gameOver) return;
+  const cell = getDom(r,c);
+  if(cell.classList.contains('open') || cell.classList.contains('flag')) return;
+
+  if(opened === 0) startTimer();
+
+  if(grid[r][c] === -1){
+    lose();
+    return;
+  }
+  open(r,c);
+  checkWin();
+}
+
+function open(r,c){
+  const cell = getDom(r,c);
+  if(cell.classList.contains('open') || cell.classList.contains('flag')) return;
+  cell.classList.add('open');
+  opened++;
+  if(grid[r][c] === 0){
+    for(let dr=-1;dr<=1;dr++){
+      for(let dc=-1;dc<=1;dc++){
+        if(dr===0&&dc===0) continue;
+        const nr = r+dr, nc = c+dc;
+        if(nr>=0&&nr<rows&&nc>=0&&nc<cols) open(nr,nc);
+      }
+    }
+  }
+  drawCell(cell,r,c);
+}
+
+function rightClick(r,c){
+  if(gameOver) return;
+  const cell = getDom(r,c);
+  if(cell.classList.contains('open')) return;
+  if(cell.classList.contains('flag')){
+    cell.classList.remove('flag');
+    flagCount--;
+  }else{
+    cell.classList.add('flag');
+    flagCount++;
+  }
+  mineCountEl.textContent = mineTotal - flagCount;
+  drawCell(cell,r,c);
+}
+
+function getDom(r,c){
+  return document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+}
+
+function lose(){
+  gameOver = true;
+  clearInterval(timerId);
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      if(grid[r][c]===-1){
+        const d = getDom(r,c);
+        d.classList.add('open');
+        drawCell(d,r,c);
+      }
+    }
+  }
+  alert('踩雷！游戏失败');
+}
+
+function checkWin(){
+  if(opened === rows*cols - mineTotal){
+    gameOver = true;
+    clearInterval(timerId);
+    alert('恭喜扫雷成功！');
+  }
+}
+
+restartBtn.onclick = init;
+levelSel.onchange = init;
+init();
+</script>
+</body>
+</html>

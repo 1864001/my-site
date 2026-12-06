@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中国象棋 - 三难度</title>
+<style>
+*{
+  box-sizing:border-box;
+  margin:0;
+  padding:0;
+  font-family:system-ui, sans-serif;
+}
+:root{
+  --bg:#ffffff;
+  --text:#222222;
+  --card:#f8f9fc;
+  --primary:#4488ff;
+  --hover:#2b70ee;
+  --border:#dddddd;
+}
+body{
+  background: var(--bg);
+  color: var(--text);
+  padding: 24px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  transition: 0.3s all ease;
+}
+.back{
+  align-self:flex-start;
+  color: var(--primary);
+  font-size:17px;
+  cursor:pointer;
+  margin-bottom:16px;
+}
+h1{
+  margin-bottom:12px;
+  font-size:28px;
+  color: var(--text);
+}
+.ctrl{
+  margin-bottom:12px;
+  display:flex;
+  gap:10px;
+  align-items:center;
+  flex-wrap:wrap;
+  justify-content:center;
+}
+button,select{
+  padding:8px 12px;
+  font-size:16px;
+  border-radius:8px;
+  border:1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor:pointer;
+  transition:0.2s;
+}
+button:hover{
+  background: var(--primary);
+  color:#fff;
+  border-color:var(--primary);
+}
+#msg{
+  font-size:18px;
+  margin-bottom:10px;
+  height:26px;
+  color:#c82222;
+  font-weight:bold;
+}
+#container{
+  position:relative;
+}
+canvas{
+  border:2px solid #6b2000;
+  background:#f7d9a8;
+  border-radius:6px;
+}
+.tip{
+  margin-top:16px;
+  font-size:14px;
+  color:#666;
+  text-align:center;
+}
+</style>
+</head>
+<body>
+<div class="back" onclick="history.back()">← 返回首页</div>
+<h1>中国象棋</h1>
+<div class="ctrl">
+  <label>难度：</label>
+  <select id="level">
+    <option value="1">简单</option>
+    <option value="3" selected>中等</option>
+    <option value="5">困难</option>
+  </select>
+  <button id="restart">重新开局</button>
+</div>
+<div id="msg">红方先行</div>
+<div id="container">
+  <canvas id="chess" width="450" height="500"></canvas>
+</div>
+<div class="tip">点击己方棋子选中，再点击目标位置落子</div>
+
+<script>
+const canvas = document.getElementById('chess');
+const ctx = canvas.getContext('2d');
+const levelSel = document.getElementById('level');
+const restartBtn = document.getElementById('restart');
+const msgEl = document.getElementById('msg');
+
+const pieceName = {
+  'R':'车','H':'马','E':'象','A':'士','K':'将','C':'炮','P':'卒',
+  'r':'车','h':'马','e':'象','a':'士','k':'帅','c':'炮','p':'兵'
+};
+const isRed = c => c === c.toUpperCase();
+
+let board = [];
+let sel = null;
+let turn = true;
+let gameOver = false;
+let depth = 3;
+
+function initBoard(){
+  board = [
+    ['r','h','e','a','k','a','e','h','r'],
+    [null,null,null,null,null,null,null,null,null],
+    [null,'c',null,null,null,null,null,'c',null],
+    ['p',null,'p',null,'p',null,'p',null,'p'],
+    [null,null,null,null,null,null,null,null,null],
+    [null,null,null,null,null,null,null,null,null],
+    ['P',null,'P',null,'P',null,'P',null,'P'],
+    [null,'C',null,null,null,null,null,'C',null],
+    [null,null,null,null,null,null,null,null,null],
+    ['R','H','E','A','K','A','E','H','R']
+  ];
+  sel = null;
+  turn = true;
+  gameOver = false;
+  setMsg("红方先行");
+}
+
+function setMsg(s){ msgEl.textContent = s; }
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const dx = 50, dy = 50, ox = 25, oy = 25;
+  ctx.strokeStyle='#6b2000';
+  ctx.lineWidth=1;
+  for(let i=0;i<10;i++){
+    ctx.beginPath();
+    ctx.moveTo(ox, oy+i*dy);
+    ctx.lineTo(ox+dx*8, oy+i*dy);
+    ctx.stroke();
+  }
+  for(let j=0;j<9;j++){
+    ctx.beginPath();
+    ctx.moveTo(ox+j*dx, oy);
+    ctx.lineTo(ox+j*dx, oy+dy*4);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(ox+j*dx, oy+dy*5);
+    ctx.lineTo(ox+j*dx, oy+dy*9);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(ox+3*dx, oy); ctx.lineTo(ox+5*dx, oy+2*dy);
+  ctx.moveTo(ox+5*dx, oy); ctx.lineTo(ox+3*dx, oy+2*dy);
+  ctx.moveTo(ox+3*dx, oy+7*dy); ctx.lineTo(ox+5*dx, oy+9*dy);
+  ctx.moveTo(ox+5*dx, oy+7*dy); ctx.lineTo(ox+3*dx, oy+9*dy);
+  ctx.stroke();
+
+  if(sel){
+    ctx.fillStyle='rgba(255,200,0,0.35)';
+    ctx.beginPath();
+    ctx.arc(ox+sel.j*dx, oy+sel.i*dy,22,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  for(let i=0;i<10;i++){
+    for(let j=0;j<9;j++){
+      const p = board[i][j];
+      if(!p) continue;
+      const x = ox + j*dx;
+      const y = oy + i*dy;
+      ctx.beginPath();
+      ctx.arc(x,y,22,0,Math.PI*2);
+      ctx.fillStyle = isRed(p) ? '#c82222' : '#222';
+      ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+      ctx.fillStyle='#fff'; ctx.font='bold 22px SimHei';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(pieceName[p],x,y);
+    }
+  }
+}
+
+function inBoard(i,j){ return i>=0&&i<10&&j>=0&&j<9; }
+function isRiver(i){ return i===4||i===5; }
+
+function validMove(i,j,ni,nj){
+  if(!inBoard(i,j)||!inBoard(ni,nj)) return false;
+  const p = board[i][j];
+  const tar = board[ni][nj];
+  if(tar && isRed(p) === isRed(tar)) return false;
+  const di = ni-i, dj = nj-j;
+  const absDi = Math.abs(di), absDj = Math.abs(dj);
+  switch(p.toUpperCase()){
+    case 'R':
+      if(di!==0 && dj!==0) return false;
+      if(di===0){
+        const s = dj>0 ? 1 : -1;
+        for(let k=j+s;k!==nj;k+=s) if(board[i][k]) return false;
+      }else{
+        const s = di>0 ? 1 : -1;
+        for(let k=i+s;k!==ni;k+=s) if(board[k][j]) return false;
+      }
+      return true;
+    case 'H':
+      if(!((absDi===2&&absDj===1)||(absDi===1&&absDj===2))) return false;
+      if(absDi===2){
+        if(board[i + di/2][j]) return false;
+      }else{
+        if(board[i][j + dj/2]) return false;
+      }
+      return true;
+    case 'E':
+      if(absDi!==2||absDj!==2) return false;
+      if(board[(i+ni)/2][(j+nj)/2]) return false;
+      if(isRed(p) ? ni>4 : ni<5) return false;
+      return true;
+    case 'A':
+      if(absDi!==1||absDj!==1) return false;
+      if(isRed(p)){
+        if(ni<7||nj<3||nj>5) return false;
+      }else{
+        if(ni>2||nj<3||nj>5) return false;
+      }
+      return true;
+    case 'K':
+      if((absDi===1&&absDj===0)||(absDi===0&&absDj===1)){
+        if(isRed(p)){
+          if(ni<7||nj<3||nj>5) return false;
+        }else{
+          if(ni>2||nj<3||nj>5) return false;
+        }
+        return true;
+      }
+      return false;
+    case 'C':
+      if(di!==0 && dj!==0) return false;
+      let cnt = 0;
+      if(di===0){
+        const s = dj>0 ? 1 : -1;
+        for(let k=j+s;k!==nj;k+=s) if(board[i][k]) cnt++;
+      }else{
+        const s = di>0 ? 1 : -1;
+        for(let k=i+s;k!==ni;k+=s) if(board[k][j]) cnt++;
+      }
+      if(tar) return cnt===1;
+      else return cnt===0;
+    case 'P':
+      if(isRed(p)){
+        if(di === -1 && dj === 0) return true;
+        if(i <=4 && absDi===0 && absDj===1) return true;
+        return false;
+      }else{
+        if(di === 1 && dj ===0) return true;
+        if(i >=5 && absDi===0 && absDj===1) return true;
+        return false;
+      }
+  }
+  return false;
+}
+
+function findKing(red){
+  const t = red ? 'K' : 'k';
+  for(let i=0;i<10;i++) for(let j=0;j<9;j++) if(board[i][j]===t) return [i,j];
+  return null;
+}
+
+function willCheck(i,j,ni,nj){
+  const bak = board[ni][nj];
+  const pi = board[i][j];
+  board[ni][nj] = pi;
+  board[i][j] = null;
+  const res = isInCheck(isRed(pi));
+  board[i][j] = pi;
+  board[ni][nj] = bak;
+  return res;
+}
+
+function isInCheck(red){
+  const [ki,kj] = findKing(red);
+  for(let i=0;i<10;i++){
+    for(let j=0;j<9;j++){
+      const p = board[i][j];
+      if(!p || isRed(p)===red) continue;
+      if(validMove(i,j,ki,kj) && !willCheck(i,j,ki,kj)) return true;
+    }
+  }
+  return false;
+}
+
+function canEscape(red){
+  for(let i=0;i<10;i++){
+    for(let j=0;j<9;j++){
+      const p = board[i][j];
+      if(!p || isRed(p)!==red) continue;
+      for(let ni=0;ni<10;ni++){
+        for(let nj=0;nj<9;nj++){
+          if(validMove(i,j,ni,nj) && !willCheck(i,j,ni,nj)) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function isMate(red){
+  if(!isInCheck(red)) return false;
+  return !canEscape(red);
+}
+
+function move(i,j,ni,nj){
+  const p = board[i][j];
+  board[ni][nj] = p;
+  board[i][j] = null;
+  if(p.toUpperCase()==='K'){
+    const oppRed = !isRed(p);
+    const [oi,oj] = findKing(oppRed);
+    if(oi === ni){
+      let ok = true;
+      const s = oj > nj ? 1 : -1;
+      for(let k = nj+s; k !== oj; k += s) if(board[ni][k]) ok=false;
+      if(ok) return true;
+    }
+  }
+  return false;
+}
+
+function undoMove(i,j,ni,nj,old){
+  board[i][j] = board[ni][nj];
+  board[ni][nj] = old;
+}
+
+function getMoves(red){
+  const list = [];
+  for(let i=0;i<10;i++){
+    for(let j=0;j<9;j++){
+      const p = board[i][j];
+      if(!p || isRed(p)!==red) continue;
+      for(let ni=0;ni<10;ni++){
+        for(let nj=0;nj<9;nj++){
+          if(validMove(i,j,ni,nj) && !willCheck(i,j,ni,nj)){
+            list.push({i,j,ni,nj});
+          }
+        }
+      }
+    }
+  }
+  return list;
+}
+
+function evalBoard(){
+  const val = {
+    'R':90,'H':40,'E':20,'A':20,'K':9999,'C':45,'P':10,
+    'r':-90,'h':-40,'e':-20,'a':-20,'k':-9999,'c':-45,'p':-10
+  };
+  let s = 0;
+  for(let i=0;i<10;i++) for(let j=0;j<9;j++) s += val[board[i][j]]||0;
+  return s;
+}
+
+function minimax(d, maxPly, alpha, beta){
+  if(d === 0) return evalBoard();
+  const red = maxPly;
+  const moves = getMoves(red);
+  if(!moves.length){
+    if(isInCheck(red)) return red ? -9999 : 9999;
+    return 0;
+  }
+  if(maxPly){
+    let best = -Infinity;
+    for(const m of moves){
+      const old = board[m.ni][m.nj];
+      move(m.i,m.j,m.ni,m.nj);
+      best = Math.max(best, minimax(d-1, false, alpha, beta));
+      undoMove(m.i,m.j,m.ni,m.nj,old);
+      alpha = Math.max(alpha, best);
+      if(beta <= alpha) break;
+    }
+    return best;
+  }else{
+    let best = Infinity;
+    for(const m of moves){
+      const old = board[m.ni][m.nj];
+      move(m.i,m.j,m.ni,m.nj);
+      best = Math.min(best, minimax(d-1, true, alpha, beta));
+      undoMove(m.i,m.j,m.ni,m.nj,old);
+      beta = Math.min(beta, best);
+      if(beta <= alpha) break;
+    }
+    return best;
+  }
+}
+
+function aiPlay(){
+  if(gameOver || turn) return;
+  const moves = getMoves(false);
+  if(!moves.length){
+    if(isInCheck(false)){
+      setMsg("红方获胜！");
+    }else{
+      setMsg("和棋");
+    }
+    gameOver = true;
+    return;
+  }
+  let bestScore = Infinity;
+  let best = moves[0];
+  for(const m of moves){
+    const old = board[m.ni][m.nj];
+    move(m.i,m.j,m.ni,m.nj);
+    const sc = minimax(depth-1, true, -Infinity, Infinity);
+    undoMove(m.i,m.j,m.ni,m.nj,old);
+    if(sc < bestScore){
+      bestScore = sc;
+      best = m;
+    }
+  }
+  move(best.i, best.j, best.ni, best.nj);
+  if(isMate(true)){
+    setMsg("黑方获胜！");
+    gameOver = true;
+  }else if(isInCheck(true)){
+    setMsg("将军！轮到红方");
+  }else{
+    setMsg("轮到红方");
+  }
+  turn = true;
+  draw();
+}
+
+canvas.onclick = function(e){
+  if(gameOver || !turn) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const dx = 50, dy = 50, ox = 25, oy = 25;
+  const j = Math.round((x - ox)/dx);
+  const i = Math.round((y - oy)/dy);
+  if(!inBoard(i,j)) return;
+  const p = board[i][j];
+  if(sel){
+    const {i:si,j:sj} = sel;
+    if(si===i && sj===j){
+      sel = null; draw(); return;
+    }
+    if(validMove(si,sj,i,j) && !willCheck(si,sj,i,j)){
+      move(si,sj,i,j);
+      sel = null;
+      if(isMate(false)){
+        setMsg("红方获胜！");
+        gameOver = true;
+        draw();
+        return;
+      }
+      if(isInCheck(false)) setMsg("将军！黑方思考……");
+      else setMsg("黑方思考……");
+      turn = false;
+      draw();
+      setTimeout(aiPlay, 350);
+      return;
+    }
+    if(p && isRed(p)){
+      sel = {i,j}; draw(); return;
+    }
+    sel = null; draw();
+  }else{
+    if(p && isRed(p)){
+      sel = {i,j}; draw();
+    }
+  }
+};
+
+levelSel.onchange = ()=>{
+  depth = Number(levelSel.value);
+};
+restartBtn.onclick = ()=>{
+  initBoard(); draw();
+};
+
+initBoard(); draw();
+</script>
+</body>
+</html>

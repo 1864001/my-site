@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>帖子详情</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+:root{
+  --bg:#ffffff;--text:#222;--side:#f3f6fa;--card:#f8f9fc;
+  --primary:#4488ff;--hover:#2b70ee;--border:#ddd;--dropdown:#fff;
+}
+body{background:var(--bg);color:var(--text);transition:0.3s all ease;padding:24px;max-width:900px;margin:0 auto;}
+.back{color:var(--primary);text-decoration:none;margin-bottom:16px;display:inline-block;}
+.post-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:20px;}
+.reply-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;margin:10px 0;}
+.title{font-size:22px;font-weight:bold;margin-bottom:8px;}
+.meta{font-size:13px;opacity:0.7;margin-bottom:12px;}
+textarea{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);}
+.btn{padding:6px 10px;border:none;border-radius:6px;background:var(--primary);color:#fff;cursor:pointer;margin:3px;}
+.btn:hover{background:var(--hover);}
+</style>
+</head>
+<body>
+<a class="back" href="forum.html">← 返回论坛列表</a>
+<div id="main"></div>
+<textarea id="replyInput" rows="3" placeholder="写下你的回复"></textarea>
+<button class="btn" onclick="sendReply()">发送回复</button>
+
+<script>
+(function(){
+  const t = localStorage.getItem('siteTheme') || 'theme-white';
+  document.body.className = t;
+})();
+
+const pid = Number(new URLSearchParams(location.search).get("id"));
+let postData = null;
+
+async function load(){
+  const res = await fetch("/api/forum/post/" + pid, { credentials:"include" });
+  const j = await res.json();
+  if(!j.ok){
+    alert(j.msg);
+    location.href = "forum.html";
+    return;
+  }
+  postData = j.post;
+  render();
+}
+
+function render(){
+  const wrap = document.getElementById("main");
+  let html = `
+    <div class="post-card">
+      <div class="title">${escapeHtml(postData.title)}</div>
+      <div class="meta">作者：${escapeHtml(postData.author)}｜${postData.time}</div>
+      <div>${escapeHtml(postData.content)}</div>
+    </div>
+    <h3>回复（${postData.reply.length}）</h3>
+  `;
+  postData.reply.forEach((r, idx)=>{
+    html += `
+      <div class="reply-card">
+        <div class="meta">${escapeHtml(r.author)}｜${r.time}</div>
+        <div>${escapeHtml(r.text)}</div>
+        <button class="btn" onclick="delReply(${idx})">删除回复</button>
+      </div>
+    `;
+  })
+  wrap.innerHTML = html;
+}
+
+async function sendReply(){
+  const text = document.getElementById("replyInput").value.trim();
+  if(!text) return alert("回复不能为空");
+  const ret = await fetch("/api/forum/reply", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    credentials:"include",
+    body: JSON.stringify({ pid, text })
+  });
+  const j = await ret.json();
+  if(j.ok){
+    document.getElementById("replyInput").value = "";
+    load();
+  }
+}
+
+async function delReply(rid){
+  if(!confirm("删除这条回复？")) return;
+  const ret = await fetch("/api/forum/delreply", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    credentials:"include",
+    body: JSON.stringify({ pid, rid })
+  });
+  const j = await ret.json();
+  if(j.ok) load();
+  else alert(j.msg);
+}
+
+function escapeHtml(str){
+  return String(str)
+    .replaceAll("&","&amp;")
+    .replaceAll("<","&lt;")
+    .replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;");
+}
+
+load();
+</script>
+</body>
+</html>
