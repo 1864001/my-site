@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>消消乐｜2904 官网</title>
+<style>
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:system-ui, sans-serif;
+}
+:root{
+  --bg:#ffffff;
+  --text:#222;
+  --side:#f3f6fa;
+  --card:#f8f9fc;
+  --primary:#4488ff;
+  --hover:#2b70ee;
+  --border:#ddd;
+  --dropdown:#fff;
+}
+.theme-white{
+  --bg:#ffffff;--text:#222;--side:#f3f6fa;--card:#f8f9fc;--primary:#4488ff;--hover:#2b70ee;--border:#ddd;--dropdown:#fff;
+}
+.theme-dark{
+  --bg:#161b26;--text:#e9eef5;--side:#222732;--card:#2a3140;--primary:#58a6ff;--hover:#398dff;--border:#384152;--dropdown:#222732;
+}
+.theme-green{
+  --bg:#f2faf4;--text:#183b2c;--side:#e2f4ea;--card:#eaf7f0;--primary:#24a368;--hover:#198553;--border:#b9ddcb;--dropdown:#ffffff;
+}
+.theme-purple{
+  --bg:#f7f4fb;--text:#2e2442;--side:#ede6f8;--card:#f0eafb;--primary:#8b5cf6;--hover:#6d3de0;--border:#d9cff0;--dropdown:#ffffff;
+}
+.theme-sand{
+  --bg:#fcf8ef;--text:#4b3c27;--side:#f7eedb;--card:#f9f2e3;--primary:#c48b3d;--hover:#a57029;--border:#e4d2b3;--dropdown:#ffffff;
+}
+.theme-rose{
+  --bg:#fdf3f6;--text:#44202c;--side:#f9e5ec;--card:#fbeaf0;--primary:#e05b82;--hover:#c93d66;--border:#f2c9d7;--dropdown:#ffffff;
+}
+.theme-ocean{
+  --bg:#f0f7fc;--text:#19364e;--side:#e0effa;--card:#e8f3fb;--primary:#2384c6;--hover:#176aa3;--border:#b6d8ee;--dropdown:#ffffff;
+}
+body{
+  background: var(--bg);
+  color: var(--text);
+  min-height:100vh;
+}
+.nav-bar{
+  background: var(--card);
+  border-bottom:1px solid var(--border);
+  padding:12px 16px;
+  display:flex;
+  align-items:center;
+  gap:16px;
+}
+.nav-bar a{
+  color:var(--primary);
+  text-decoration:none;
+  font-weight:500;
+}
+.nav-bar a:hover{
+  color:var(--hover);
+}
+.nav-title{
+  font-size:18px;
+  font-weight:bold;
+  margin-right:auto;
+}
+.wrap{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:16px;
+}
+.info{
+  margin-bottom:12px;
+  display:flex;
+  gap:16px;
+  flex-wrap:wrap;
+  justify-content:center;
+}
+.info span{
+  padding:6px 10px;
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:8px;
+}
+#canvas{
+  border:2px solid var(--border);
+  border-radius:12px;
+  cursor:pointer;
+  max-width:100%;
+}
+.ctrl{
+  margin-top:12px;
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  justify-content:center;
+}
+button{
+  padding:8px 14px;
+  border-radius:8px;
+  border:1px solid var(--border);
+  background:var(--card);
+  color:var(--text);
+  cursor:pointer;
+}
+button:hover{
+  border-color:var(--primary);
+  color:var(--primary);
+}
+.tip{
+  margin-top:10px;
+  font-size:14px;
+  opacity:0.8;
+  text-align:center;
+}
+</style>
+</head>
+<body>
+<div class="nav-bar">
+  <span class="nav-title">2904 班官网</span>
+  <a href="/">返回首页</a>
+  <a href="/games">游戏合集</a>
+  <a href="javascript:switchTheme()">切换主题</a>
+</div>
+
+<div class="wrap">
+  <div class="info">
+    <span>分数：<span id="score">0</span></span>
+    <span>关卡：<span id="level">1</span></span>
+    <span>步数：<span id="step">30</span></span>
+  </div>
+  <canvas id="canvas" width="420" height="480"></canvas>
+  <div class="ctrl">
+    <button id="hintBtn">提示</button>
+    <button id="restart">重新开局</button>
+  </div>
+  <div class="tip">点击相邻方块交换，连成 3 个及以上消除；消除后上方方块下落填充，支持连锁</div>
+</div>
+
+<script>
+const themeList = ["theme-white","theme-dark","theme-green","theme-purple","theme-sand","theme-rose","theme-ocean"];
+function getCurrentTheme(){
+  for(const t of themeList) if(document.body.classList.contains(t)) return t;
+  return "theme-white";
+}
+function switchTheme(){
+  let idx = themeList.indexOf(getCurrentTheme());
+  idx = (idx + 1) % themeList.length;
+  document.body.className = "";
+  document.body.classList.add(themeList[idx]);
+  localStorage.setItem("site-theme", themeList[idx]);
+}
+(function loadTheme(){
+  const saved = localStorage.getItem("site-theme");
+  if(saved && themeList.includes(saved)) document.body.classList.add(saved);
+  else document.body.classList.add("theme-white");
+})();
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const scoreEl = document.getElementById("score");
+const levelEl = document.getElementById("level");
+const stepEl = document.getElementById("step");
+const hintBtn = document.getElementById("hintBtn");
+const restartBtn = document.getElementById("restart");
+
+const COLS = 7;
+const ROWS = 8;
+const CELL = 60;
+const PAD = 4;
+const GEMS = [
+  "#ff5555",
+  "#ffcc22",
+  "#44dd66",
+  "#4499ff",
+  "#bb66dd",
+  "#ff9944"
+];
+
+let board = [];
+let score = 0;
+let level = 1;
+let steps = 30;
+let selected = null;
+let animating = false;
+let hintPair = null;
+
+function randGem(){
+  return Math.floor(Math.random() * GEMS.length);
+}
+function createBoard(){
+  board = [];
+  for(let r=0;r<ROWS;r++){
+    const row = [];
+    for(let c=0;c<COLS;c++){
+      let g;
+      do{
+        g = randGem();
+      }while(hasInitialMatch(r,c,g,row));
+      row.push(g);
+    }
+    board.push(row);
+  }
+}
+function hasInitialMatch(r,c,g,row){
+  if(c >= 2 && row[c-1] === g && row[c-2] === g) return true;
+  if(r >= 2 && board[r-1][c] === g && board[r-2][c] === g) return true;
+  return false;
+}
+function resetGame(){
+  score = 0;
+  level = 1;
+  steps = 30;
+  selected = null;
+  animating = false;
+  hintPair = null;
+  scoreEl.innerText = score;
+  levelEl.innerText = level;
+  stepEl.innerText = steps;
+  createBoard();
+  if(!hasAnyHint()) shuffleUntilHint();
+}
+function drawGem(x,y,color,scale=1){
+  const cx = x + CELL/2;
+  const cy = y + CELL/2;
+  const r = (CELL/2 - PAD) * scale;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI*2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle="#ffffff88";
+  ctx.lineWidth=2;
+  ctx.stroke();
+}
+function render(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      const g = board[r][c];
+      if(g === null) continue;
+      const px = c * CELL;
+      const py = r * CELL;
+      drawGem(px, py, GEMS[g]);
+      if(selected && selected.r === r && selected.c === c){
+        ctx.strokeStyle="#fff";
+        ctx.lineWidth=3;
+        ctx.strokeRect(px+2,py+2,CELL-4,CELL-4);
+      }
+      if(hintPair){
+        for(const p of hintPair){
+          if(p.r === r && p.c === c){
+            ctx.strokeStyle="#ffffff";
+            ctx.lineWidth=4;
+            ctx.setLineDash([4,4]);
+            ctx.strokeRect(px+2,py+2,CELL-4,CELL-4);
+            ctx.setLineDash([]);
+          }
+        }
+      }
+    }
+  }
+}
+function getCell(px,py){
+  const c = Math.floor(px / CELL);
+  const r = Math.floor(py / CELL);
+  if(r >=0 && r < ROWS && c >=0 && c < COLS) return {r,c};
+  return null;
+}
+function isAdjacent(a,b){
+  const dr = Math.abs(a.r - b.r);
+  const dc = Math.abs(a.c - b.c);
+  return (dr === 1 && dc === 0) || (dr === 0 && dc === 1);
+}
+function findMatches(){
+  const mark = Array.from({length:ROWS}, ()=>Array(COLS).fill(false));
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      const g = board[r][c];
+      if(g === null) continue;
+      let h = 1;
+      while(c+h < COLS && board[r][c+h] === g) h++;
+      if(h >=3){
+        for(let i=0;i<h;i++) mark[r][c+i] = true;
+      }
+      let v = 1;
+      while(r+v < ROWS && board[r+v][c] === g) v++;
+      if(v >=3){
+        for(let i=0;i<v;i++) mark[r+i][c] = true;
+      }
+    }
+  }
+  const list = [];
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      if(mark[r][c]) list.push({r,c});
+    }
+  }
+  return list;
+}
+async function removeAndDrop(){
+  let match = findMatches();
+  let chain = 0;
+  while(match.length > 0){
+    chain++;
+    for(const m of match) board[m.r][m.c] = null;
+    score += match.length * 10 * chain;
+    scoreEl.innerText = score;
+    render();
+    await sleep(160);
+    for(let c=0;c<COLS;c++){
+      let wr = ROWS - 1;
+      for(let r=ROWS-1;r>=0;r--){
+        if(board[r][c] !== null){
+          board[wr][c] = board[r][c];
+          if(wr !== r) board[r][c] = null;
+          wr--;
+        }
+      }
+      for(let r=wr;r>=0;r--){
+        board[r][c] = randGem();
+      }
+    }
+    render();
+    await sleep(160);
+    match = findMatches();
+  }
+  hintPair = null;
+  if(score >= level * 200){
+    level++;
+    levelEl.innerText = level;
+    steps += 15;
+    stepEl.innerText = steps;
+  }
+  if(!hasAnyHint()) shuffleUntilHint();
+}
+function sleep(ms){
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+async function swap(a,b){
+  if(animating) return;
+  animating = true;
+  const t = board[a.r][a.c];
+  board[a.r][a.c] = board[b.r][b.c];
+  board[b.r][b.c] = t;
+  const m = findMatches();
+  if(m.length === 0){
+    await sleep(120);
+    board[b.r][b.c] = board[a.r][a.c];
+    board[a.r][a.c] = t;
+  }else{
+    steps--;
+    stepEl.innerText = steps;
+    await removeAndDrop();
+  }
+  selected = null;
+  render();
+  animating = false;
+}
+function findHint(){
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      if(c+1 < COLS){
+        swapTemp(r,c, r,c+1);
+        if(findMatches().length > 0){
+          swapTemp(r,c, r,c+1);
+          return [{r,c},{r:c+1,c}];
+        }
+        swapTemp(r,c, r,c+1);
+      }
+      if(r+1 < ROWS){
+        swapTemp(r,c, r+1,c);
+        if(findMatches().length > 0){
+          swapTemp(r,c, r+1,c);
+          return [{r,c},{r:r+1,c}];
+        }
+        swapTemp(r,c, r+1,c);
+      }
+    }
+  }
+  return null;
+}
+function swapTemp(r1,c1,r2,c2){
+  const t = board[r1][c1];
+  board[r1][c1] = board[r2][c2];
+  board[r2][c2] = t;
+}
+function hasAnyHint(){
+  return findHint() !== null;
+}
+function shuffleUntilHint(){
+  do{
+    createBoard();
+  }while(!hasAnyHint());
+}
+canvas.onclick = e => {
+  if(animating) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const cell = getCell(mx, my);
+  if(!cell) return;
+  if(!selected){
+    selected = cell;
+  }else{
+    if(selected.r === cell.r && selected.c === cell.c){
+      selected = null;
+    }else if(isAdjacent(selected, cell)){
+      swap(selected, cell);
+    }else{
+      selected = cell;
+    }
+  }
+  hintPair = null;
+  render();
+};
+hintBtn.onclick = ()=>{
+  if(animating) return;
+  hintPair = findHint();
+  render();
+};
+restartBtn.onclick = resetGame;
+resetGame();
+render();
+</script>
+</body>
+</html>

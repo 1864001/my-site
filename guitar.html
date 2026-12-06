@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>吉他</title>
+<script src="https://cdn.jsdelivr.net/npm/tone@14.7.77/build/Tone.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:#f4f7fa;padding:16px}
+.back{display:inline-block;margin-bottom:12px;color:#3674ff;text-decoration:none}
+h1{text-align:center;margin-bottom:16px}
+.wrap{overflow-x:auto;padding:20px}
+.guitar{margin:0 auto;width:fit-content}
+.fretboard{
+  position:relative;
+  width:820px;
+  height:260px;
+  background:#965a2f;
+  border-radius:12px;
+  padding:10px;
+}
+.string{
+  position:absolute;
+  left:10px;
+  right:10px;
+  height:4px;
+  background:#ddd;
+  transform-origin:center;
+  cursor:pointer;
+}
+.fret{
+  position:absolute;
+  top:10px;
+  bottom:10px;
+  width:4px;
+  background:#333;
+}
+.noteDot{
+  position:absolute;
+  width:20px;height:20px;
+  border-radius:50%;
+  background:#222;
+  opacity:0.6;
+}
+.info{text-align:center;margin-top:16px;color:#666}
+</style>
+</head>
+<body>
+<a class="back" href="/">← 返回首页</a>
+<h1>原声吉他（标准调弦）</h1>
+<div class="wrap">
+  <div class="guitar">
+    <div class="fretboard" id="fb"></div>
+  </div>
+</div>
+<div class="info">点击指板发声｜标准调弦：E2 A2 D3 G3 B3 E4</div>
+
+<script>
+// 标准吉他六弦，从最粗到最细
+const openStrings = [
+  "E2",
+  "A2",
+  "D3",
+  "G3",
+  "B3",
+  "E4"
+];
+const stringY = [32, 72, 112, 152, 192, 232];
+const fretCount = 18;
+const totalW = 800;
+const sampler = new Tone.Synth({
+  oscillator: { type: "triangle" },
+  envelope: { attack: 0.01, decay: 0.8, sustain: 0.2, release: 1.8 }
+}).toDestination();
+
+const fb = document.getElementById("fb");
+
+// 品丝
+for(let f=0;f<=fretCount;f++){
+  const el = document.createElement("div");
+  el.className = "fret";
+  const x = f / fretCount * totalW;
+  el.style.left = (10 + x) + "px";
+  fb.appendChild(el);
+}
+
+// 品记
+const dotFrets = [3,5,7,9,12,15,17];
+for(const d of dotFrets){
+  const dot = document.createElement("div");
+  dot.className = "noteDot";
+  const x = d / fretCount * totalW - 10;
+  dot.style.left = (10 + x) + "px";
+  dot.style.top = "120px";
+  fb.appendChild(dot);
+}
+
+// 每一根弦
+for(let s=0;s<6;s++){
+  const baseNote = openStrings[s];
+  const baseMidi = Tone.Frequency(baseNote).toMidi();
+  const el = document.createElement("div");
+  el.className = "string";
+  el.style.top = stringY[s] + "px";
+  fb.appendChild(el);
+
+  el.onclick = e => {
+    const rect = el.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
+    const fret = Math.round(ratio * fretCount);
+    const noteMidi = baseMidi + fret;
+    const noteName = Tone.Frequency(noteMidi, "midi").toNote();
+    Tone.start();
+    sampler.triggerAttackRelease(noteName, "1.4");
+  }
+}
+</script>
+</body>
+</html>

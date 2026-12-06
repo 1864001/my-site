@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>个人中心</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+body{background:var(--bg);color:var(--text);padding:30px;max-width:600px;margin:0 auto;transition:0.3s;}
+h1{margin-bottom:20px;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px;}
+.ava{width:80px;height:80px;border-radius:50%;object-fit:cover;}
+button{padding:8px 14px;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;margin:4px;}
+button:hover{background:var(--hover);}
+a{color:var(--primary);text-decoration:none;display:inline-block;margin-top:12px;}
+</style>
+</head>
+<body>
+<h1>个人中心</h1>
+<div class="card">
+  <img id="myAva" class="ava">
+  <p>用户名：<span id="myName"></span></p>
+  <button onclick="changeAvatar()">更换头像</button>
+  <button onclick="rename()">修改用户名</button>
+  <button onclick="changePwd()">修改密码</button>
+</div>
+<a href="/">← 返回首页</a>
+<input type="file" id="af" accept="image/*" style="display:none">
+<script>
+async function load(){
+  const r = await fetch('/api/user/info', { credentials:'include' });
+  const j = await r.json();
+  document.getElementById('myAva').src = j.user.avatar;
+  document.getElementById('myName').innerText = j.user.username;
+}
+document.getElementById('af').onchange = async function(){
+  const fd = new FormData();
+  fd.append('avatar', this.files[0]);
+  const res = await fetch('/api/user/avatar', { method:'POST', body:fd, credentials:'include' });
+  const ret = await res.json();
+  if(ret.ok){ alert('成功'); load(); }
+}
+function changeAvatar(){ document.getElementById('af').click(); }
+async function rename(){
+  const nn = prompt('新用户名');
+  if(!nn) return;
+  const res = await fetch('/api/user/rename', {
+    method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include',
+    body:JSON.stringify({ newName: nn })
+  });
+  const ret = await res.json();
+  if(ret.ok) load(); else alert(ret.msg);
+}
+async function changePwd(){
+  const o = prompt('原密码');
+  const n = prompt('新密码');
+  if(!o||!n) return;
+  const res = await fetch('/api/user/password', {
+    method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include',
+    body:JSON.stringify({ oldPwd:o, newPwd:n })
+  });
+  const ret = await res.json();
+  if(ret.ok) alert('密码修改成功');
+  else alert(ret.msg);
+}
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>国际象棋 - 2904官网</title>
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Microsoft YaHei", Arial, sans-serif;
+  background: #f6f6f6;
+  color: #222;
+  padding: 20px;
+}
+
+.page-title {
+  text-align: center;
+  font-size: 26px;
+  margin-bottom: 16px;
+}
+
+.control-panel {
+  max-width: 480px;
+  margin: 0 auto 12px;
+  background: #fff;
+  padding: 14px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+select, button {
+  padding: 6px 10px;
+  font-size: 14px;
+  border: 1px solid #bbb;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+
+button {
+  background: #2196f3;
+  color: #fff;
+  border-color: #2196f3;
+}
+
+button:hover {
+  background: #1976d2;
+}
+
+.status-text {
+  text-align: center;
+  font-size: 16px;
+}
+
+.board-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+#chessboard {
+  display: grid;
+  grid-template-columns: repeat(8, 60px);
+  grid-template-rows: repeat(8, 60px);
+  width: 480px;
+  height: 480px;
+  border: 3px solid #222;
+  background: #222;
+}
+
+.cell {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 42px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+
+.light {
+  background: #f0d9b5;
+}
+
+.dark {
+  background: #b58863;
+}
+
+.cell.selected {
+  background: #7fc97f !important;
+}
+
+.cell.can-move {
+  box-shadow: inset 0 0 0 4px #388e3c;
+}
+</style>
+</head>
+<body>
+
+<h1 class="page-title">国际象棋</h1>
+
+<div class="control-panel">
+  <div class="control-row">
+    <span>难度：</span>
+    <select id="diffSel">
+      <option value="1">1 入门</option>
+      <option value="2">2 简单</option>
+      <option value="3" selected>3 普通</option>
+      <option value="4">4 困难</option>
+      <option value="5">5 高手</option>
+    </select>
+
+    <span>我方执：</span>
+    <select id="sideSel">
+      <option value="w" selected>白方（先行）</option>
+      <option value="b">黑方（后行）</option>
+    </select>
+
+    <button onclick="resetGame()">重新开局</button>
+    <button onclick="location.href='index.html'">返回首页</button>
+  </div>
+
+  <div class="status-text">状态：<span id="status">准备开始</span></div>
+</div>
+
+<div class="board-wrap">
+  <div id="chessboard"></div>
+</div>
+
+<script>
+const PIECES = {
+  wK: "♔", wQ: "♕", wR: "♖", wB: "♗", wN: "♘", wP: "♙",
+  bK: "♚", bQ: "♛", bR: "♜", bB: "♝", bN: "♞", bP: "♟"
+};
+
+const INIT_BOARD = [
+  ["bR","bN","bB","bQ","bK","bB","bN","bR"],
+  ["bP","bP","bP","bP","bP","bP","bP","bP"],
+  ["","","","","","","",""],
+  ["","","","","","","",""],
+  ["","","","","","","",""],
+  ["","","","","","","",""],
+  ["wP","wP","wP","wP","wP","wP","wP","wP"],
+  ["wR","wN","wB","wQ","wK","wB","wN","wR"]
+];
+
+const PIECE_VAL = {
+  P:10, N:30, B:30, R:50, Q:90, K:9999
+};
+
+let board = [];
+let selected = null;
+let humanSide = "w";
+let aiSide = "b";
+let turn = "w";
+let depth = 3;
+let gameOver = false;
+
+let castling = {
+  wK: true, wR0: true, wR7: true,
+  bK: true, bR0: true, bR7: true
+};
+
+let lastPawnMove = null;
+
+function setStatus(text){
+  document.getElementById("status").innerText = text;
+}
+
+function resetGame(){
+  board = JSON.parse(JSON.stringify(INIT_BOARD));
+  selected = null;
+  gameOver = false;
+
+  castling = {
+    wK: true, wR0: true, wR7: true,
+    bK: true, bR0: true, bR7: true
+  };
+
+  lastPawnMove = null;
+  humanSide = document.getElementById("sideSel").value;
+  aiSide = humanSide === "w" ? "b" : "w";
+  const d = Number(document.getElementById("diffSel").value);
+  depth = d;
+  turn = "w";
+
+  setStatus(humanSide === turn ? "轮到你走棋" : "AI思考中...");
+  renderBoard();
+
+  if(turn === aiSide){
+    setTimeout(aiMove, 600);
+  }
+}
+
+function renderBoard(){
+  const box = document.getElementById("chessboard");
+  if(!box) return;
+
+  box.innerHTML = "";
+  const validMoves = selected ? getValidMoves(selected.r, selected.c) : [];
+
+  for(let r = 0; r < 8; r++){
+    for(let c = 0; c < 8; c++){
+      const div = document.createElement("div");
+      const isLight = (r + c) % 2 === 0;
+      div.className = "cell " + (isLight ? "light" : "dark");
+
+      if(selected && selected.r === r && selected.c === c){
+        div.classList.add("selected");
+      }
+
+      if(validMoves.some(m => m.r === r && m.c === c)){
+        div.classList.add("can-move");
+      }
+
+      const p = board[r][c];
+      if(p){
+        div.innerText = PIECES[p];
+      }
+
+      div.onclick = () => clickCell(r, c);
+      box.appendChild(div);
+    }
+  }
+}
+
+function clickCell(r, c){
+  if(gameOver) return;
+  if(turn !== humanSide) return;
+
+  const piece = board[r][c];
+
+  if(!selected){
+    if(!piece || piece[0] !== humanSide) return;
+    selected = {r, c};
+    renderBoard();
+    return;
+  }
+
+  const sr = selected.r;
+  const sc = selected.c;
+  const srcP = board[sr][sc];
+
+  if(r === sr && c === sc){
+    selected = null;
+    renderBoard();
+    return;
+  }
+
+  if(piece && piece[0] === srcP[0]){
+    selected = {r, c};
+    renderBoard();
+    return;
+  }
+
+  const vm = getValidMoves(sr, sc);
+  const moveInfo = vm.find(m => m.r === r && m.c === c);
+
+  if(!moveInfo) return;
+
+  executeMove(sr, sc, r, c, moveInfo);
+  selected = null;
+
+  if(isCheckmate(turn)){
+    gameOver = true;
+    setStatus("恭喜！将死AI，你赢了！");
+    renderBoard();
+    return;
+  }
+
+  turn = aiSide;
+  setStatus("AI思考中...");
+  renderBoard();
+  setTimeout(aiMove, 600);
+}
+
+function executeMove(sr, sc, tr, tc, move){
+  const p = board[sr][sc];
+
+  if(move.enPass){
+    board[sr][tc] = "";
+  }
+
+  if(move.castle){
+    if(tc === 6){
+      board[sr][5] = board[sr][7];
+      board[sr][7] = "";
+    }else{
+      board[sr][3] = board[sr][0];
+      board[sr][0] = "";
+    }
+  }
+
+  board[tr][tc] = p;
+  board[sr][sc] = "";
+
+  if(p === "wP" && tr === 0) board[tr][tc] = "wQ";
+  if(p === "bP" && tr === 7) board[tr][tc] = "bQ";
+
+  if(p === "wK") castling.wK = false;
+  if(p === "bK") castling.bK = false;
+  if(sr === 7 && sc === 0) castling.wR0 = false;
+  if(sr === 7 && sc === 7) castling.wR7 = false;
+  if(sr === 0 && sc === 0) castling.bR0 = false;
+  if(sr === 0 && sc === 7) castling.bR7 = false;
+
+  lastPawnMove = null;
+  if(p[1] === "P" && Math.abs(tr - sr) === 2){
+    lastPawnMove = {r: (sr + tr) / 2, c: tc, side: p[0]};
+  }
+}
+
+function copyBoard(b){
+  return b.map(row => [...row]);
+}
+
+function copyCastle(ca){
+  return {...ca};
+}
+
+function inBoard(r, c){
+  return r >= 0 && r < 8 && c >= 0 && c < 8;
+}
+
+function getValidMoves(r, c, bd = board, ca = castling, lastEp = lastPawnMove){
+  const piece = bd[r][c];
+  if(!piece) return [];
+
+  const side = piece[0];
+  const typ = piece[1];
+  const moves = [];
+
+  function add(gr, gc, opts = {}){
+    if(!inBoard(gr, gc)) return false;
+    const t = bd[gr][gc];
+    if(t && t[0] === side) return false;
+    moves.push({r: gr, c: gc, ...opts});
+    return !t;
+  }
+
+  function line(dr, dc){
+    let nr = r + dr;
+    let nc = c + dc;
+
+    while(inBoard(nr, nc)){
+      const t = bd[nr][nc];
+      if(t && t[0] === side) break;
+      moves.push({r: nr, c: nc});
+      if(t) break;
+      nr += dr;
+      nc += dc;
+    }
+  }
+
+  if(typ === "K"){
+    for(let dr = -1; dr <= 1; dr++){
+      for(let dc = -1; dc <= 1; dc++){
+        if(dr || dc) add(r + dr, c + dc);
+      }
+    }
+
+    if(!isChecked(side, bd)){
+      if(side === "w" && r === 7){
+        if(ca.wK && ca.wR7 && !bd[7][5] && !bd[7][6]){
+          if(!isAttacked(7, 5, "b", bd) && !isAttacked(7, 6, "b", bd)){
+            moves.push({r: 7, c: 6, castle: true});
+          }
+        }
+
+        if(ca.wK && ca.wR0 && !bd[7][1] && !bd[7][2] && !bd[7][3]){
+          if(!isAttacked(7, 2, "b", bd) && !isAttacked(7, 3, "b", bd)){
+            moves.push({r: 7, c: 2, castle: true});
+          }
+        }
+      }
+
+      if(side === "b" && r === 0){
+        if(ca.bK && ca.bR7 && !bd[0][5] && !bd[0][6]){
+          if(!isAttacked(0, 5, "w", bd) && !isAttacked(0, 6, "w", bd)){
+            moves.push({r: 0, c: 6, castle: true});
+          }
+        }
+
+        if(ca.bK && ca.bR0 && !bd[0][1] && !bd[0][2] && !bd[0][3]){
+          if(!isAttacked(0, 2, "w", bd) && !isAttacked(0, 3, "w", bd)){
+            moves.push({r: 0, c: 2, castle: true});
+          }
+        }
+      }
+    }
+  }else if(typ === "Q"){
+    line(-1, 0);
+    line(1, 0);
+    line(0, -1);
+    line(0, 1);
+    line(-1, -1);
+    line(-1, 1);
+    line(1, -1);
+    line(1, 1);
+  }else if(typ === "R"){
+    line(-1, 0);
+    line(1, 0);
+    line(0, -1);
+    line(0, 1);
+  }else if(typ === "B"){
+    line(-1, -1);
+    line(-1, 1);
+    line(1, -1);
+    line(1, 1);
+  }else if(typ === "N"){
+    add(r - 2, c - 1);
+    add(r - 2, c + 1);
+    add(r - 1, c - 2);
+    add(r - 1, c + 2);
+    add(r + 1, c - 2);
+    add(r + 1, c + 2);
+    add(r + 2, c - 1);
+    add(r + 2, c + 1);
+  }else if(typ === "P"){
+    if(side === "w"){
+      if(!bd[r - 1][c]) add(r - 1, c);
+      if(r === 6 && !bd[r - 2][c]) add(r - 2, c);
+      if(c - 1 >= 0 && bd[r - 1][c - 1]?.[0] === "b") add(r - 1, c - 1);
+      if(c + 1 < 8 && bd[r - 1][c + 1]?.[0] === "b") add(r - 1, c + 1);
+
+      if(lastEp && lastEp.side === "b" && lastEp.r === r - 1 && (lastEp.c === c - 1 || lastEp.c === c + 1)){
+        moves.push({r: r - 1, c: lastEp.c, enPass: true});
+      }
+    }else{
+      if(!bd[r + 1][c]) add(r + 1, c);
+      if(r === 1 && !bd[r + 2][c]) add(r + 2, c);
+      if(c - 1 >= 0 && bd[r + 1][c - 1]?.[0] === "w") add(r + 1, c - 1);
+      if(c + 1 < 8 && bd[r + 1][c + 1]?.[0] === "w") add(r + 1, c + 1);
+
+      if(lastEp && lastEp.side === "w" && lastEp.r === r + 1 && (lastEp.c === c - 1 || lastEp.c === c + 1)){
+        moves.push({r: r + 1, c: lastEp.c, enPass: true});
+      }
+    }
+  }
+
+  const legal = [];
+
+  for(const m of moves){
+    const nb = copyBoard(bd);
+
+    if(m.enPass) nb[r][m.c] = "";
+
+    if(m.castle){
+      if(m.c === 6){
+        nb[r][5] = nb[r][7];
+        nb[r][7] = "";
+      }else{
+        nb[r][3] = nb[r][0];
+        nb[r][0] = "";
+      }
+    }
+
+    nb[m.r][m.c] = nb[r][c];
+    nb[r][c] = "";
+
+    if(nb[m.r][m.c] === "wP" && m.r === 0) nb[m.r][m.c] = "wQ";
+    if(nb[m.r][m.c] === "bP" && m.r === 7) nb[m.r][m.c] = "bQ";
+
+    if(!isChecked(side, nb)){
+      legal.push(m);
+    }
+  }
+
+  return legal;
+}
+
+function isAttacked(tr, tc, oppSide, bd = board){
+  for(let r = 0; r < 8; r++){
+    for(let c = 0; c < 8; c++){
+      const p = bd[r][c];
+      if(p && p[0] === oppSide){
+        const ms = getRawMoves(r, c, bd);
+        if(ms.some(x => x.r === tr && x.c === tc)){
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function getRawMoves(r, c, bd){
+  const piece = bd[r][c];
+  if(!piece) return [];
+
+  const side = piece[0];
+  const typ = piece[1];
+  const moves = [];
+
+  function add(gr, gc){
+    if(!inBoard(gr, gc)) return false;
+    const t = bd[gr][gc];
+    if(t && t[0] === side) return false;
+    moves.push({r: gr, c: gc});
+    return !t;
+  }
+
+  function line(dr, dc){
+    let nr = r + dr;
+    let nc = c + dc;
+
+    while(inBoard(nr, nc)){
+      const t = bd[nr][nc];
+      if(t && t[0] === side) break;
+      moves.push({r: nr, c: nc});
+      if(t) break;
+      nr += dr;
+      nc += dc;
+    }
+  }
+
+  if(typ === "K"){
+    for(let dr = -1; dr <= 1; dr++){
+      for(let dc = -1; dc <= 1; dc++){
+        if(dr || dc) add(r + dr, c + dc);
+      }
+    }
+  }else if(typ === "Q"){
+    line(-1, 0);
+    line(1, 0);
+    line(0, -1);
+    line(0, 1);
+    line(-1, -1);
+    line(-1, 1);
+    line(1, -1);
+    line(1, 1);
+  }else if(typ === "R"){
+    line(-1, 0);
+    line(1, 0);
+    line(0, -1);
+    line(0, 1);
+  }else if(typ === "B"){
+    line(-1, -1);
+    line(-1, 1);
+    line(1, -1);
+    line(1, 1);
+  }else if(typ === "N"){
+    add(r - 2, c - 1);
+    add(r - 2, c + 1);
+    add(r - 1, c - 2);
+    add(r - 1, c + 2);
+    add(r + 1, c - 2);
+    add(r + 1, c + 2);
+    add(r + 2, c - 1);
+    add(r + 2, c + 1);
+  }else if(typ === "P"){
+    if(side === "w"){
+      if(c - 1 >= 0 && bd[r - 1][c - 1]) add(r - 1, c - 1);
+      if(c + 1 < 8 && bd[r - 1][c + 1]) add(r - 1, c + 1);
+    }else{
+      if(c - 1 >= 0 && bd[r + 1][c - 1]) add(r + 1, c - 1);
+      if(c + 1 < 8 && bd[r + 1][c + 1]) add(r + 1, c + 1);
+    }
+  }
+
+  return moves;
+}
+
+function findKing(side, bd = board){
+  for(let r = 0; r < 8; r++){
+    for(let c = 0; c < 8; c++){
+      if(bd[r][c] === side + "K"){
+        return {r, c};
+      }
+    }
+  }
+  return null;
+}
+
+function isChecked(side, bd = board){
+  const kp = findKing(side, bd);
+  if(!kp) return true;
+  const opp = side === "w" ? "b" : "w";
+  return isAttacked(kp.r, kp.c, opp, bd);
+}
+
+function isCheckmate(side, bd = board){
+  if(!isChecked(side, bd)) return false;
+
+  for(let r = 0; r < 8; r++){
+    for(let c = 0; c < 8; c++){
+      const p = bd[r][c];
+      if(p && p[0] === side){
+        const ms = getValidMoves(r, c, bd, castling, null);
+        if(ms.length > 0) return false;
+      }
+    }
+  }
+
+  return true;
+}
+
+function getAllMoves(side, bd = board, ca = castling, ep = lastPawnMove){
+  const all = [];
+
+  for(let r = 0; r < 8; r++){
+    for(let c = 0; c < 8; c++){
+      const p = bd[r][c];
+      if(p && p[0] === side){
+        const ms = getValidMoves(r, c, bd, ca, ep);
+        for(const m of ms){
+          all.push({sr: r, sc: c, tr: m.r, tc: m.c, move: m});
+        }
+      }
+    }
+  }
+
+  return all;
+}
+
+function evalBoard(bd){
+  let score = 0;
+
+  for(let r = 0; r < 8; r++){
+    for(let c = 0; c < 8; c++){
+      const p = bd[r][c];
+      if(!p) continue;
+
+      const v = PIECE_VAL[p[1]];
+      if(p[0] === "b"){
+        score += v;
+      }else{
+        score -= v;
+      }
+    }
+  }
+
+  return score;
+}
+
+function cloneState(bd, ca, ep){
+  return {
+    b: copyBoard(bd),
+    c: copyCastle(ca),
+    e: ep ? {...ep} : null
+  };
+}
+
+function minimax(state, d, isMax, alpha, beta){
+  const {b: bd, c: ca, e: ep} = state;
+  const side = isMax ? aiSide : humanSide;
+
+  if(isCheckmate(side, bd)){
+    return isMax ? -9999 : 9999;
+  }
+
+  if(d === 0){
+    return evalBoard(bd);
+  }
+
+  const moves = getAllMoves(side, bd, ca, ep);
+  if(moves.length === 0) return evalBoard(bd);
+
+  if(isMax){
+    let best = -99999;
+
+    for(const m of moves){
+      const ns = cloneState(bd, ca, ep);
+      const mv = m.move;
+
+      if(mv.enPass) ns.b[m.sr][mv.c] = "";
+
+      if(mv.castle){
+        if(mv.c === 6){
+          ns.b[m.sr][5] = ns.b[m.sr][7];
+          ns.b[m.sr][7] = "";
+        }else{
+          ns.b[m.sr][3] = ns.b[m.sr][0];
+          ns.b[m.sr][0] = "";
+        }
+      }
+
+      ns.b[m.tr][m.tc] = ns.b[m.sr][m.sc];
+      ns.b[m.sr][m.sc] = "";
+
+      if(ns.b[m.tr][m.tc] === "wP" && m.tr === 0) ns.b[m.tr][m.tc] = "wQ";
+      if(ns.b[m.tr][m.tc] === "bP" && m.tr === 7) ns.b[m.tr][m.tc] = "bQ";
+
+      const pc = bd[m.sr][m.sc];
+      if(pc === "wK") ns.c.wK = false;
+      if(pc === "bK") ns.c.bK = false;
+      if(m.sr === 7 && m.sc === 0) ns.c.wR0 = false;
+      if(m.sr === 7 && m.sc === 7) ns.c.wR7 = false;
+      if(m.sr === 0 && m.sc === 0) ns.c.bR0 = false;
+      if(m.sr === 0 && m.sc === 7) ns.c.bR7 = false;
+
+      ns.e = null;
+      if(pc[1] === "P" && Math.abs(m.tr - m.sr) === 2){
+        ns.e = {r: (m.sr + m.tr) / 2, c: m.tc, side: pc[0]};
+      }
+
+      const v = minimax(ns, d - 1, false, alpha, beta);
+      best = Math.max(best, v);
+      alpha = Math.max(alpha, best);
+
+      if(beta <= alpha) break;
+    }
+
+    return best;
+  }else{
+    let best = 99999;
+
+    for(const m of moves){
+      const ns = cloneState(bd, ca, ep);
+      const mv = m.move;
+
+      if(mv.enPass) ns.b[m.sr][mv.c] = "";
+
+      if(mv.castle){
+        if(mv.c === 6){
+          ns.b[m.sr][5] = ns.b[m.sr][7];
+          ns.b[m.sr][7] = "";
+        }else{
+          ns.b[m.sr][3] = ns.b[m.sr][0];
+          ns.b[m.sr][0] = "";
+        }
+      }
+
+      ns.b[m.tr][m.tc] = ns.b[m.sr][m.sc];
+      ns.b[m.sr][m.sc] = "";
+
+      if(ns.b[m.tr][m.tc] === "wP" && m.tr === 0) ns.b[m.tr][m.tc] = "wQ";
+      if(ns.b[m.tr][m.tc] === "bP" && m.tr === 7) ns.b[m.tr][m.tc] = "bQ";
+
+      const pc = bd[m.sr][m.sc];
+      if(pc === "wK") ns.c.wK = false;
+      if(pc === "bK") ns.c.bK = false;
+      if(m.sr === 7 && m.sc === 0) ns.c.wR0 = false;
+      if(m.sr === 7 && m.sc === 7) ns.c.wR7 = false;
+      if(m.sr === 0 && m.sc === 0) ns.c.bR0 = false;
+      if(m.sr === 0 && m.sc === 7) ns.c.bR7 = false;
+
+      ns.e = null;
+      if(pc[1] === "P" && Math.abs(m.tr - m.sr) === 2){
+        ns.e = {r: (m.sr + m.tr) / 2, c: m.tc, side: pc[0]};
+      }
+
+      const v = minimax(ns, d - 1, true, alpha, beta);
+      best = Math.min(best, v);
+      beta = Math.min(beta, best);
+
+      if(beta <= alpha) break;
+    }
+
+    return best;
+  }
+}
+
+function aiMove(){
+  if(gameOver) return;
+
+  const moves = getAllMoves(aiSide, board, castling, lastPawnMove);
+
+  if(moves.length === 0){
+    gameOver = true;
+    setStatus("AI无子可走，和棋！");
+    renderBoard();
+    return;
+  }
+
+  let bestMove = moves[0];
+  let bestScore = -99999;
+
+  for(const m of moves){
+    const st = cloneState(board, castling, lastPawnMove);
+    const mv = m.move;
+
+    if(mv.enPass) st.b[m.sr][mv.c] = "";
+
+    if(mv.castle){
+      if(mv.c === 6){
+        st.b[m.sr][5] = st.b[m.sr][7];
+        st.b[m.sr][7] = "";
+      }else{
+        st.b[m.sr][3] = st.b[m.sr][0];
+        st.b[m.sr][0] = "";
+      }
+    }
+
+    st.b[m.tr][m.tc] = st.b[m.sr][m.sc];
+    st.b[m.sr][m.sc] = "";
+
+    if(st.b[m.tr][m.tc] === "wP" && m.tr === 0) st.b[m.tr][m.tc] = "wQ";
+    if(st.b[m.tr][m.tc] === "bP" && m.tr === 7) st.b[m.tr][m.tc] = "bQ";
+
+    const pc = board[m.sr][m.sc];
+    if(pc === "wK") st.c.wK = false;
+    if(pc === "bK") st.c.bK = false;
+    if(m.sr === 7 && m.sc === 0) st.c.wR0 = false;
+    if(m.sr === 7 && m.sc === 7) st.c.wR7 = false;
+    if(m.sr === 0 && m.sc === 0) st.c.bR0 = false;
+    if(m.sr === 0 && m.sc === 7) st.c.bR7 = false;
+
+    st.e = null;
+    if(pc[1] === "P" && Math.abs(m.tr - m.sr) === 2){
+      st.e = {r: (m.sr + m.tr) / 2, c: m.tc, side: pc[0]};
+    }
+
+    const sc = minimax(st, depth - 1, false, -99999, 99999);
+
+    if(sc > bestScore){
+      bestScore = sc;
+      bestMove = m;
+    }
+  }
+
+  executeMove(bestMove.sr, bestMove.sc, bestMove.tr, bestMove.tc, bestMove.move);
+
+  if(isCheckmate(turn)){
+    gameOver = true;
+    setStatus("AI将死你，你输了！");
+    renderBoard();
+    return;
+  }
+
+  turn = humanSide;
+  setStatus("轮到你走棋");
+  renderBoard();
+}
+
+window.addEventListener("load", () => {
+  resetGame();
+  setTimeout(resetGame, 100);
+});
+</script>
+
+</body>
+</html>

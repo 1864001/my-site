@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>论坛 - 2904官网</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+:root{
+  --bg:#ffffff;--text:#222;--side:#f3f6fa;--card:#f8f9fc;
+  --primary:#4488ff;--hover:#2b70ee;--border:#ddd;--dropdown:#fff;
+}
+body{background:var(--bg);color:var(--text);transition:0.3s all ease;padding:24px;max-width:900px;margin:0 auto;}
+h1{margin-bottom:16px;}
+.back{color:var(--primary);text-decoration:none;margin-bottom:16px;display:inline-block;}
+.box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin:12px 0;transition:0.2s;}
+.box:hover{border-color:var(--primary);}
+.title{font-size:18px;font-weight:bold;margin-bottom:6px;}
+.meta{font-size:13px;opacity:0.7;margin-bottom:8px;}
+.desc{opacity:0.85;}
+.operate{margin-top:10px;}
+.btn{padding:6px 10px;border:none;border-radius:6px;background:var(--primary);color:#fff;cursor:pointer;margin:3px;}
+.btn:hover{background:var(--hover);}
+textarea, input{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;margin:6px 0;background:var(--bg);color:var(--text);}
+#postForm{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:20px;}
+</style>
+</head>
+<body>
+<a class="back" href="/">← 返回首页</a>
+<h1>论坛</h1>
+
+<div id="postForm">
+  <input id="ptitle" placeholder="帖子标题">
+  <textarea id="pcontent" rows="5" placeholder="帖子内容"></textarea>
+  <button class="btn" onclick="createPost()">发布帖子</button>
+</div>
+
+<div id="listWrap"></div>
+
+<script>
+(function(){
+  const t = localStorage.getItem('siteTheme') || 'theme-white';
+  document.body.className = t;
+})();
+
+async function checkLoginNow(){
+  const r = await fetch("/api/user/info", { credentials:"include" });
+  const j = await r.json();
+  return j.ok;
+}
+
+async function loadList(){
+  const res = await fetch("/api/forum/list", { credentials:"include" });
+  const json = await res.json();
+  const wrap = document.getElementById("listWrap");
+  wrap.innerHTML = "";
+  json.list.forEach(item=>{
+    const div = document.createElement("div");
+    div.className = "box";
+    div.innerHTML = `
+      <div class="title">${escapeHtml(item.title)}</div>
+      <div class="meta">作者：${escapeHtml(item.author)}｜${item.time}｜回复：${item.reply.length}</div>
+      <div class="desc">${escapeHtml(item.content.slice(0,80))}${item.content.length>80?"……":""}</div>
+      <div class="operate">
+        <button class="btn" onclick="openPost(${item.id})">查看详情</button>
+        <button class="btn" onclick="delPost(${item.id})">删除帖子</button>
+      </div>
+    `;
+    wrap.appendChild(div);
+  })
+}
+
+async function createPost(){
+  try{
+    const logged = await checkLoginNow();
+    if(!logged){
+      alert("检测到未登录，请回到首页重新登录！");
+      location.href="/";
+      return;
+    }
+    const title = document.getElementById("ptitle").value.trim();
+    const content = document.getElementById("pcontent").value.trim();
+    if(!title || !content){
+      alert("标题和内容不能为空");
+      return;
+    }
+    const ret = await fetch("/api/forum/create", {
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json"
+      },
+      credentials:"include",
+      body: JSON.stringify({ title, content })
+    });
+    const j = await ret.json();
+    if(j.ok){
+      alert("发帖成功！");
+      document.getElementById("ptitle").value = "";
+      document.getElementById("pcontent").value = "";
+      loadList();
+    }else{
+      alert("失败：" + (j.msg || "未知错误"));
+    }
+  }catch(err){
+    console.error(err);
+    alert("请求异常：" + err.message);
+  }
+}
+
+async function delPost(pid){
+  if(!confirm("确定删除该帖子？")) return;
+  try{
+    const ret = await fetch("/api/forum/delpost", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      credentials:"include",
+      body: JSON.stringify({ pid })
+    });
+    const j = await ret.json();
+    if(j.ok) loadList();
+    else alert(j.msg);
+  }catch(e){
+    alert(e.message);
+  }
+}
+
+function openPost(id){
+  location.href = "post-detail.html?id=" + id;
+}
+
+function escapeHtml(str){
+  return String(str)
+    .replaceAll("&","&amp;")
+    .replaceAll("<","&lt;")
+    .replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;");
+}
+
+loadList();
+</script>
+</body>
+</html>

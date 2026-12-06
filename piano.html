@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>88键全钢琴</title>
+<script src="https://cdn.jsdelivr.net/npm/tone@14.7.77/build/Tone.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:#f4f7fa;padding:16px}
+.back{display:inline-block;margin-bottom:12px;color:#3674ff;text-decoration:none}
+h1{text-align:center;margin-bottom:16px}
+.wrap{overflow-x:auto;padding-bottom:20px}
+#piano{
+  position:relative;
+  width: fit-content;
+  height: 240px;
+  margin:0 auto;
+}
+.white{
+  position:absolute;
+  width:44px;height:220px;
+  background:#fff;
+  border:1px solid #bbb;
+  border-radius:0 0 6px 6px;
+  cursor:pointer;
+  display:flex;
+  align-items:flex-end;justify-content:center;
+  padding-bottom:8px;
+  font-size:13px;color:#555;
+  user-select:none;
+}
+.white:active,.white.pressed{background:#e8e8e8}
+.black{
+  position:absolute;
+  width:28px;height:140px;
+  background:#222;
+  border-radius:0 0 4px 4px;
+  cursor:pointer;
+  z-index:10;
+  display:flex;
+  align-items:flex-end;justify-content:center;
+  padding-bottom:6px;
+  font-size:11px;color:#ddd;
+  user-select:none;
+}
+.black:active,.black.pressed{background:#444}
+.info{text-align:center;margin-top:12px;color:#666}
+.loadtip{text-align:center;color:#888;margin:8px 0}
+</style>
+</head>
+<body>
+<a class="back" href="/">← 返回首页</a>
+<h1>88键全钢琴（采样三角钢琴）</h1>
+<div class="loadtip" id="loadTip">正在加载钢琴采样，请稍候……</div>
+<div class="wrap">
+  <div id="piano"></div>
+</div>
+<div class="info">鼠标点击 / 键盘按键演奏｜A0 ~ C8，共88键</div>
+
+<script>
+// MIDI -> Tone 使用的音名
+function midiToNoteName(midi) {
+  const noteNames = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  const oct = Math.floor(midi / 12) - 1;
+  const n = midi % 12;
+  return noteNames[n] + oct;
+}
+
+const noteOrder = [
+  {m:21,name:"A0",w:true},
+  {m:22,name:"A#0",w:false},
+  {m:23,name:"B0",w:true},
+
+  {m:24,name:"C1",w:true},
+  {m:25,name:"C#1",w:false},
+  {m:26,name:"D1",w:true},
+  {m:27,name:"D#1",w:false},
+  {m:28,name:"E1",w:true},
+  {m:29,name:"F1",w:true},
+  {m:30,name:"F#1",w:false},
+  {m:31,name:"G1",w:true},
+  {m:32,name:"G#1",w:false},
+  {m:33,name:"A1",w:true},
+  {m:34,name:"A#1",w:false},
+  {m:35,name:"B1",w:true},
+
+  {m:36,name:"C2",w:true},
+  {m:37,name:"C#2",w:false},
+  {m:38,name:"D2",w:true},
+  {m:39,name:"D#2",w:false},
+  {m:40,name:"E2",w:true},
+  {m:41,name:"F2",w:true},
+  {m:42,name:"F#2",w:false},
+  {m:43,name:"G2",w:true},
+  {m:44,name:"G#2",w:false},
+  {m:45,name:"A2",w:true},
+  {m:46,name:"A#2",w:false},
+  {m:47,name:"B2",w:true},
+
+  {m:48,name:"C3",w:true},
+  {m:49,name:"C#3",w:false},
+  {m:50,name:"D3",w:true},
+  {m:51,name:"D#3",w:false},
+  {m:52,name:"E3",w:true},
+  {m:53,name:"F3",w:true},
+  {m:54,name:"F#3",w:false},
+  {m:55,name:"G3",w:true},
+  {m:56,name:"G#3",w:false},
+  {m:57,name:"A3",w:true},
+  {m:58,name:"A#3",w:false},
+  {m:59,name:"B3",w:true},
+
+  {m:60,name:"C4",w:true},
+  {m:61,name:"C#4",w:false},
+  {m:62,name:"D4",w:true},
+  {m:63,name:"D#4",w:false},
+  {m:64,name:"E4",w:true},
+  {m:65,name:"F4",w:true},
+  {m:66,name:"F#4",w:false},
+  {m:67,name:"G4",w:true},
+  {m:68,name:"G#4",w:false},
+  {m:69,name:"A4",w:true},
+  {m:70,name:"A#4",w:false},
+  {m:71,name:"B4",w:true},
+
+  {m:72,name:"C5",w:true},
+  {m:73,name:"C#5",w:false},
+  {m:74,name:"D5",w:true},
+  {m:75,name:"D#5",w:false},
+  {m:76,name:"E5",w:true},
+  {m:77,name:"F5",w:true},
+  {m:78,name:"F#5",w:false},
+  {m:79,name:"G5",w:true},
+  {m:80,name:"G#5",w:false},
+  {m:81,name:"A5",w:true},
+  {m:82,name:"A#5",w:false},
+  {m:83,name:"B5",w:true},
+
+  {m:84,name:"C6",w:true},
+  {m:85,name:"C#6",w:false},
+  {m:86,name:"D6",w:true},
+  {m:87,name:"D#6",w:false},
+  {m:88,name:"E6",w:true},
+  {m:89,name:"F6",w:true},
+  {m:90,name:"F#6",w:false},
+  {m:91,name:"G6",w:true},
+  {m:92,name:"G#6",w:false},
+  {m:93,name:"A6",w:true},
+  {m:94,name:"A#6",w:false},
+  {m:95,name:"B6",w:true},
+
+  {m:96,name:"C7",w:true},
+  {m:97,name:"C#7",w:false},
+  {m:98,name:"D7",w:true},
+  {m:99,name:"D#7",w:false},
+  {m:100,name:"E7",w:true},
+  {m:101,name:"F7",w:true},
+  {m:102,name:"F#7",w:false},
+  {m:103,name:"G7",w:true},
+  {m:104,name:"G#7",w:false},
+  {m:105,name:"A7",w:true},
+  {m:106,name:"A#7",w:false},
+  {m:107,name:"B7",w:true},
+
+  {m:108,name:"C8",w:true},
+];
+
+const keyMap = {
+  a:24, s:26, d:28, f:29, g:31, h:33, j:35, k:36, l:38, ";":40, "'":41,
+  w:25, e:27, t:30, y:32, u:34, o:37, p:39
+};
+
+let whitePos = 0;
+const whiteX = {};
+const pianoEl = document.getElementById("piano");
+let sampler;
+
+// 渲染琴键
+for(const n of noteOrder){
+  if(n.w){
+    const el = document.createElement("div");
+    el.className = "white";
+    el.dataset.midi = n.m;
+    el.innerText = ["C1","C2","C3","C4","C5","C6","C7","C8","A0","B0"].includes(n.name) ? n.name : "";
+    const x = whitePos * 44;
+    el.style.left = x + "px";
+    whiteX[n.m] = x;
+    el.onmousedown = ()=>{ playNote(n.m); el.classList.add("pressed"); };
+    el.onmouseup = el.onmouseleave = ()=> el.classList.remove("pressed");
+    pianoEl.appendChild(el);
+    whitePos++;
+  }else{
+    const prev = noteOrder[noteOrder.indexOf(n)-1];
+    const x = whiteX[prev.m] + 26;
+    const el = document.createElement("div");
+    el.className = "black";
+    el.dataset.midi = n.m;
+    el.style.left = x + "px";
+    el.onmousedown = ()=>{ playNote(n.m); el.classList.add("pressed"); };
+    el.onmouseup = el.onmouseleave = ()=> el.classList.remove("pressed");
+    pianoEl.appendChild(el);
+  }
+}
+
+// 加载 Salamander Grand Piano 采样
+async function loadSampler(){
+  sampler = new Tone.Sampler({
+    urls: {
+      "A0": "A0.mp3",
+      "C1": "C1.mp3",
+      "D#1": "Ds1.mp3",
+      "F#1": "Fs1.mp3",
+      "A1": "A1.mp3",
+      "C2": "C2.mp3",
+      "D#2": "Ds2.mp3",
+      "F#2": "Fs2.mp3",
+      "A2": "A2.mp3",
+      "C3": "C3.mp3",
+      "D#3": "Ds3.mp3",
+      "F#3": "Fs3.mp3",
+      "A3": "A3.mp3",
+      "C4": "C4.mp3",
+      "D#4": "Ds4.mp3",
+      "F#4": "Fs4.mp3",
+      "A4": "A4.mp3",
+      "C5": "C5.mp3",
+      "D#5": "Ds5.mp3",
+      "F#5": "Fs5.mp3",
+      "A5": "A5.mp3",
+      "C6": "C6.mp3",
+      "D#6": "Ds6.mp3",
+      "F#6": "Fs6.mp3",
+      "A6": "A6.mp3",
+      "C7": "C7.mp3",
+      "D#7": "Ds7.mp3",
+      "F#7": "Fs7.mp3",
+      "A7": "A7.mp3",
+      "C8": "C8.mp3"
+    },
+    release: 1.4,
+    baseUrl: "https://tonejs.github.io/audio/salamander/",
+    onload: ()=>{
+      document.getElementById("loadTip").innerText = "✅ 采样加载完成，可以弹奏！";
+    }
+  }).toDestination();
+}
+
+function playNote(midi){
+  if(!sampler) return;
+  Tone.start();
+  const nName = midiToNoteName(midi);
+  sampler.triggerAttackRelease(nName, "1.8");
+}
+
+const pressedKeys = new Set();
+document.addEventListener("keydown", e=>{
+  const k = e.key.toLowerCase();
+  if(pressedKeys.has(k)) return;
+  if(keyMap[k]){
+    pressedKeys.add(k);
+    const m = keyMap[k];
+    playNote(m);
+    document.querySelector(`[data-midi="${m}"]`)?.classList.add("pressed");
+  }
+})
+document.addEventListener("keyup", e=>{
+  const k = e.key.toLowerCase();
+  pressedKeys.delete(k);
+  if(keyMap[k]){
+    const m = keyMap[k];
+    document.querySelector(`[data-midi="${m}"]`)?.classList.remove("pressed");
+  }
+})
+
+loadSampler();
+</script>
+</body>
+</html>

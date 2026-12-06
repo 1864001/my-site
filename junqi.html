@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>翻棋军棋（人机对战）｜2904 官网</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+:root{
+  --bg:#ffffff;
+  --text:#222;
+  --side:#f3f6fa;
+  --card:#f8f9fc;
+  --primary:#4488ff;
+  --hover:#2b70ee;
+  --border:#ddd;
+  --dropdown:#fff;
+}
+.theme-white{
+  --bg:#ffffff;--text:#222;--side:#f3f6fa;--card:#f8f9fc;--primary:#4488ff;--hover:#2b70ee;--border:#ddd;--dropdown:#fff;
+}
+.theme-dark{
+  --bg:#161b26;--text:#e9eef5;--side:#222732;--card:#2a3140;--primary:#58a6ff;--hover:#398dff;--border:#384152;--dropdown:#222732;
+}
+.theme-green{
+  --bg:#f2faf4;--text:#183b2c;--side:#e2f4ea;--card:#eaf7f0;--primary:#24a368;--hover:#198553;--border:#b9ddcb;--dropdown:#ffffff;
+}
+.theme-purple{
+  --bg:#f7f4fb;--text:#2e2442;--side:#ede6f8;--card:#f0eafb;--primary:#8b5cf6;--hover:#6d3de0;--border:#d9cff0;--dropdown:#ffffff;
+}
+.theme-sand{
+  --bg:#fcf8ef;--text:#4b3c27;--side:#f7eedb;--card:#f9f2e3;--primary:#c48b3d;--hover:#a57029;--border:#e4d2b3;--dropdown:#ffffff;
+}
+.theme-rose{
+  --bg:#fdf3f6;--text:#44202c;--side:#f9e5ec;--card:#fbeaf0;--primary:#e05b82;--hover:#c93d66;--border:#f2c9d7;--dropdown:#ffffff;
+}
+.theme-ocean{
+  --bg:#f0f7fc;--text:#19364e;--side:#e0effa;--card:#e8f3fb;--primary:#2384c6;--hover:#176aa3;--border:#b6d8ee;--dropdown:#ffffff;
+}
+
+body{
+  background: var(--bg);
+  color: var(--text);
+  padding: 0;
+}
+.nav-bar{
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+  display:flex;
+  align-items:center;
+  gap:16px;
+}
+.nav-bar a{
+  color: var(--primary);
+  text-decoration:none;
+  font-weight:500;
+}
+.nav-bar a:hover{
+  color: var(--hover);
+}
+.nav-title{
+  font-size:18px;
+  font-weight:bold;
+  margin-right:auto;
+}
+.wrap{
+  padding:20px 12px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+h1{
+  color: var(--primary);
+  margin-bottom:12px;
+  font-size:26px;
+}
+.ctrl{
+  display:flex;
+  gap:10px;
+  margin-bottom:12px;
+  flex-wrap:wrap;
+  justify-content:center;
+}
+button{
+  padding:8px 12px;
+  border-radius:8px;
+  border:1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor:pointer;
+  font-size:15px;
+  transition:0.15s;
+}
+button:hover{
+  border-color: var(--primary);
+  color: var(--primary);
+}
+#msg{
+  background:var(--card);
+  border:1px solid var(--border);
+  padding:8px 16px;
+  border-radius:8px;
+  margin-bottom:12px;
+  min-height:42px;
+  text-align:center;
+}
+#board{
+  display:grid;
+  grid-template-columns: repeat(5, 64px);
+  gap:4px;
+  background:var(--border);
+  padding:4px;
+  border-radius:8px;
+}
+.cell{
+  width:64px;height:64px;
+  background:var(--side);
+  border-radius:6px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  position:relative;
+  font-weight:bold;
+  user-select:none;
+  border:1px solid transparent;
+}
+.cell.rail{
+  background:#e8edf5;
+}
+.cell.camp{
+  background:#dce7f8;
+  border:2px dashed var(--primary);
+}
+.cell.home{
+  background:#ffe8e8;
+}
+.cell.mark{
+  box-shadow:inset 0 0 0 3px #4488ff;
+}
+.cell.selected{
+  box-shadow:inset 0 0 0 3px #ff7722;
+}
+.piece{
+  width:56px;height:56px;
+  border-radius:6px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:13px;
+  text-align:center;
+  line-height:1.2;
+}
+.piece.back{
+  background:#607898;
+  color:white;
+}
+.piece.red{
+  background:#fff2f2;
+  color:#c03030;
+  border:1px solid #f8aaaa;
+}
+.piece.blue{
+  background:#f0f6ff;
+  color:#204090;
+  border:1px solid #aaccff;
+}
+@media(max-width:420px){
+  #board{grid-template-columns: repeat(5, 52px);}
+  .cell{width:52px;height:52px;}
+  .piece{width:46px;height:46px;font-size:11px;}
+}
+</style>
+</head>
+<body>
+<div class="nav-bar">
+  <span class="nav-title">2904 班官网</span>
+  <a href="/">首页</a>
+  <a href="/tools">工具集</a>
+  <a href="/games">游戏</a>
+  <a href="javascript:switchTheme()">切换主题</a>
+</div>
+<div class="wrap">
+  <h1>翻棋军棋（人机对战）</h1>
+  <div class="ctrl">
+    <button id="resetBtn">重新开局</button>
+  </div>
+  <div id="msg">新局开始，轮到你：翻暗棋 / 移动己方棋子</div>
+  <div id="board"></div>
+</div>
+
+<script>
+const themeList = ["theme-white","theme-dark","theme-green","theme-purple","theme-sand","theme-rose","theme-ocean"];
+function getCurrentTheme(){
+  for(const t of themeList) if(document.body.classList.contains(t)) return t;
+  return "theme-white";
+}
+function switchTheme(){
+  let idx = themeList.indexOf(getCurrentTheme());
+  idx = (idx + 1) % themeList.length;
+  document.body.className = "";
+  document.body.classList.add(themeList[idx]);
+  localStorage.setItem("site-theme", themeList[idx]);
+}
+(function loadTheme(){
+  const saved = localStorage.getItem("site-theme");
+  if(saved && themeList.includes(saved)) document.body.classList.add(saved);
+  else document.body.classList.add("theme-white");
+})();
+
+const boardEl = document.getElementById("board");
+const msgEl = document.getElementById("msg");
+const resetBtn = document.getElementById("resetBtn");
+
+const ROW = 12, COL = 5;
+const camps = new Set(["2,1","2,3","4,2","7,2","9,1","9,3"]);
+const homes = new Set(["0,1","0,3","11,1","11,3"]);
+const railRows = [2,3,4,7,8,9];
+function isRail(r){ return railRows.includes(r); }
+
+const rankMap = {
+  "军旗":0,
+  "地雷":1,
+  "工兵":2,
+  "排长":3,
+  "连长":4,
+  "营长":5,
+  "团长":6,
+  "旅长":7,
+  "师长":8,
+  "军长":9,
+  "司令":10,
+  "炸弹":11
+};
+const oneSide = [
+  "司令","军长","师长","师长","旅长","旅长","团长","团长",
+  "营长","营长","连长","连长","排长","排长","工兵","工兵","工兵",
+  "炸弹","炸弹","地雷","地雷","地雷","军旗"
+];
+
+let grid;
+let selected = null;
+let turn = "red";
+let gameOver = false;
+
+function posKey(r,c){ return r+","+c; }
+function parseKey(s){ const [r,c]=s.split(","); return [+r,+c]; }
+
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+function initGrid(){
+  grid = Array.from({length:ROW}, ()=>Array(COL).fill(null));
+  const all = [...oneSide, ...oneSide];
+  shuffle(all);
+  let ptr = 0;
+  for(let r=0;r<ROW;r++){
+    for(let c=0;c<COL;c++){
+      const key = posKey(r,c);
+      if(camps.has(key)) continue;
+      grid[r][c] = {
+        name: all[ptr],
+        side: null,
+        revealed: false
+      };
+      ptr++;
+    }
+  }
+}
+
+function renderBoard(){
+  boardEl.innerHTML = "";
+  boardEl.style.gridTemplateColumns = `repeat(${COL}, 64px)`;
+  for(let r=0;r<ROW;r++){
+    for(let c=0;c<COL;c++){
+      const div = document.createElement("div");
+      div.className = "cell";
+      const key = posKey(r,c);
+      if(camps.has(key)) div.classList.add("camp");
+      if(homes.has(key)) div.classList.add("home");
+      if(isRail(r)) div.classList.add("rail");
+      div.dataset.r = r; div.dataset.c = c;
+      const p = grid[r][c];
+      if(p){
+        const sp = document.createElement("div");
+        sp.className = "piece";
+        if(!p.revealed){
+          sp.classList.add("back");
+          sp.textContent = "?";
+        }else{
+          sp.classList.add(p.side);
+          sp.textContent = p.name;
+        }
+        div.appendChild(sp);
+      }
+      div.onclick = ()=>cellClick(r,c);
+      boardEl.appendChild(div);
+    }
+  }
+  drawMarks();
+}
+
+function drawMarks(){
+  document.querySelectorAll(".cell.selected, .cell.mark").forEach(el=>{
+    el.classList.remove("selected","mark");
+  });
+  if(!selected) return;
+  const [sr,sc] = selected;
+  const selDom = document.querySelector(`.cell[data-r="${sr}"][data-c="${sc}"]`);
+  selDom.classList.add("selected");
+  const moves = getValidMoves(sr, sc);
+  for(const [r,c] of moves){
+    const d = document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+    d.classList.add("mark");
+  }
+}
+
+function countMine(side){
+  let cnt = 0;
+  for(let r=0;r<ROW;r++){
+    for(let c=0;c<COL;c++){
+      const p = grid[r][c];
+      if(p && p.revealed && p.side === side && p.name === "地雷") cnt++;
+    }
+  }
+  return cnt;
+}
+
+function canTakeFlag(attSide){
+  const enemy = attSide === "red" ? "blue" : "red";
+  return countMine(enemy) <= 0;
+}
+
+function getValidMoves(sr, sc){
+  const p = grid[sr][sc];
+  if(!p || !p.revealed || !p.side) return [];
+  if(p.name === "地雷" || p.name === "军旗") return [];
+  const out = [];
+  for(const [dr,dc] of [[-1,0],[1,0],[0,-1],[0,1]]){
+    const nr = sr+dr, nc = sc+dc;
+    if(inBound(nr,nc)){
+      if(canStep(sr,sc,nr,nc)) out.push([nr,nc]);
+    }
+  }
+  if(isRail(sr)){
+    for(let cc=sc-1;cc>=0;cc--){
+      if(!isRail(sr)) break;
+      if(!canStep(sr,sc,sr,cc)) break;
+      out.push([sr,cc]);
+      const cell = grid[sr][cc];
+      if(cell !== null && cell.revealed) break;
+    }
+    for(let cc=sc+1;cc<COL;cc++){
+      if(!isRail(sr)) break;
+      if(!canStep(sr,sc,sr,cc)) break;
+      out.push([sr,cc]);
+      const cell = grid[sr][cc];
+      if(cell !== null && cell.revealed) break;
+    }
+  }
+  if(isRail(sr)){
+    for(let rr=sr-1;rr>=0;rr--){
+      if(!isRail(rr)) break;
+      if(!canStep(sr,sc,rr,sc)) break;
+      out.push([rr,sc]);
+      const cell = grid[rr][sc];
+      if(cell !== null && cell.revealed) break;
+    }
+    for(let rr=sr+1;rr<ROW;rr++){
+      if(!isRail(rr)) break;
+      if(!canStep(sr,sc,rr,sc)) break;
+      out.push([rr,sc]);
+      const cell = grid[rr][sc];
+      if(cell !== null && cell.revealed) break;
+    }
+  }
+  return out;
+}
+
+function inBound(r,c){ return r>=0 && r<ROW && c>=0 && c<COL; }
+
+function canStep(sr,sc,tr,tc){
+  const att = grid[sr][sc];
+  const target = grid[tr][tc];
+  const tkey = posKey(tr,tc);
+
+  if(homes.has(tkey)) return false;
+
+  if(camps.has(tkey)){
+    if(target === null) return true;
+    else return false;
+  }
+
+  if(target && !target.revealed) return false;
+  if(target && target.side === att.side) return false;
+  if(target && target.name === "军旗" && !canTakeFlag(att.side)) return false;
+
+  return true;
+}
+
+function fight(a,b){
+  if(a.name === "炸弹" || b.name === "炸弹") return "both";
+  if(a.name === "工兵" && b.name === "地雷") return "awin";
+  if(b.name === "地雷") return "bwin";
+  if(b.name === "军旗") return "awin";
+  const ra = rankMap[a.name];
+  const rb = rankMap[b.name];
+  if(ra > rb) return "awin";
+  if(ra < rb) return "bwin";
+  return "both";
+}
+
+function cellClick(r,c){
+  if(gameOver || turn !== "red") return;
+  const p = grid[r][c];
+  if(!p) return;
+  if(!p.revealed){
+    p.revealed = true;
+    p.side = "red";
+    selected = null;
+    renderBoard();
+    msgEl.textContent = `翻开：${p.name}，轮到 AI`;
+    turn = "blue";
+    setTimeout(aiTurn, 700);
+    return;
+  }
+  if(selected){
+    const [sr,sc] = selected;
+    const vm = getValidMoves(sr, sc);
+    if(vm.some(([rr,cc])=>rr===r && cc===c)){
+      doMove(sr,sc,r,c,"red");
+      selected = null;
+      return;
+    }
+  }
+  if(p.side === "red"){
+    selected = [r,c];
+    drawMarks();
+  }else{
+    selected = null;
+    drawMarks();
+  }
+}
+
+function doMove(sr,sc,tr,tc,side){
+  const att = grid[sr][sc];
+  const def = grid[tr][tc];
+  if(def){
+    const res = fight(att, def);
+    if(res === "awin"){
+      grid[tr][tc] = att;
+      grid[sr][sc] = null;
+      msgEl.textContent = `${side==="red"?"你":"AI"}：${att.name} 吃掉 ${def.name}`;
+      if(def.name === "军旗"){ gameOverFlag(side); return; }
+    }else if(res === "bwin"){
+      grid[sr][sc] = null;
+      msgEl.textContent = `${side==="red"?"你":"AI"}：${def.name} 吃掉 ${att.name}`;
+    }else{
+      grid[sr][sc] = null;
+      grid[tr][tc] = null;
+      msgEl.textContent = `${side==="red"?"你":"AI"}：同归于尽`;
+    }
+  }else{
+    grid[tr][tc] = att;
+    grid[sr][sc] = null;
+    msgEl.textContent = `${side==="red"?"你":"AI"} 移动 ${att.name}`;
+  }
+  renderBoard();
+  if(checkNoMovable(side==="red"?"blue":"red")){
+    gameOverWin(side);
+    return;
+  }
+  turn = side === "red" ? "blue" : "red";
+  if(turn === "blue") setTimeout(aiTurn, 700);
+  else msgEl.textContent += "｜轮到你";
+}
+
+function aiTurn(){
+  if(gameOver) return;
+  const hidden = [];
+  for(let r=0;r<ROW;r++){
+    for(let c=0;c<COL;c++){
+      const p = grid[r][c];
+      if(p && !p.revealed) hidden.push([r,c]);
+    }
+  }
+  if(hidden.length > 0 && Math.random() < 0.45){
+    const [r,c] = hidden[Math.floor(Math.random()*hidden.length)];
+    const p = grid[r][c];
+    p.revealed = true;
+    p.side = "blue";
+    renderBoard();
+    msgEl.textContent = `AI 翻开：${p.name}｜轮到你`;
+    turn = "red";
+    return;
+  }
+  let allMoves = [];
+  for(let r=0;r<ROW;r++){
+    for(let c=0;c<COL;c++){
+      const p = grid[r][c];
+      if(!p || !p.revealed || p.side !== "blue") continue;
+      const mv = getValidMoves(r,c);
+      for(const [tr,tc] of mv){
+        allMoves.push({sr:r,sc:c,tr,tc});
+      }
+    }
+  }
+  if(allMoves.length === 0){
+    if(hidden.length > 0){
+      const [r,c] = hidden[Math.floor(Math.random()*hidden.length)];
+      const p = grid[r][c];
+      p.revealed = true;
+      p.side = "blue";
+      renderBoard();
+      msgEl.textContent = `AI 翻开：${p.name}｜轮到你`;
+      turn = "red";
+      return;
+    }else{
+      gameOverWin("red");
+      return;
+    }
+  }
+  allMoves.sort((a,b)=>{
+    const ta = grid[a.tr][a.tc];
+    const tb = grid[b.tr][b.tc];
+    let sa = Math.random(), sb = Math.random();
+    if(ta && ta.name === "军旗") sa += 2000;
+    if(tb && tb.name === "军旗") sb += 2000;
+    if(ta) sa += rankMap[ta.name];
+    if(tb) sb += rankMap[tb.name];
+    return sb - sa;
+  });
+  const pick = allMoves[0];
+  doMove(pick.sr, pick.sc, pick.tr, pick.tc, "blue");
+}
+
+function checkNoMovable(side){
+  for(let r=0;r<ROW;r++){
+    for(let c=0;c<COL;c++){
+      const p = grid[r][c];
+      if(p && p.revealed && p.side === side){
+        if(p.name !== "地雷" && p.name !== "军旗"){
+          if(getValidMoves(r,c).length>0) return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+function gameOverFlag(winner){
+  gameOver = true;
+  if(winner === "red") msgEl.textContent = "🎉 恭喜，你扛旗获胜！";
+  else msgEl.textContent = "💥 AI 扛旗，你输了！";
+}
+function gameOverWin(winner){
+  gameOver = true;
+  if(winner === "red") msgEl.textContent = "🎉 获胜：对方无能动棋子！";
+  else msgEl.textContent = "💥 失败：你没有能动棋子！";
+}
+
+function resetAll(){
+  initGrid();
+  selected = null;
+  turn = "red";
+  gameOver = false;
+  msgEl.textContent = "新局开始，轮到你：翻暗棋 / 移动己方棋子";
+  renderBoard();
+}
+resetBtn.onclick = resetAll;
+resetAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>五子棋</title>
+<style>
+*{
+  box-sizing:border-box;
+  margin:0;
+  padding:0;
+  font-family:system-ui, sans-serif;
+}
+:root{
+  --bg:#ffffff;
+  --text:#222222;
+  --card:#f8f9fc;
+  --primary:#4488ff;
+  --hover:#2b70ee;
+  --border:#dddddd;
+}
+body{
+  background: var(--bg);
+  color: var(--text);
+  padding: 24px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  transition: 0.3s all ease;
+}
+.back{
+  align-self:flex-start;
+  color: var(--primary);
+  font-size:17px;
+  cursor:pointer;
+  margin-bottom:16px;
+}
+h1{
+  margin-bottom:12px;
+  font-size:28px;
+  color: var(--text);
+}
+.ctrl{
+  margin-bottom:12px;
+  display:flex;
+  gap:10px;
+  align-items:center;
+  flex-wrap:wrap;
+  justify-content:center;
+}
+button,select{
+  padding:8px 12px;
+  font-size:16px;
+  border-radius:8px;
+  border:1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor:pointer;
+  transition:0.2s;
+}
+button:hover{
+  background: var(--primary);
+  color:#fff;
+  border-color:var(--primary);
+}
+#msg{
+  font-size:18px;
+  margin-bottom:10px;
+  height:26px;
+  color:#c82222;
+  font-weight:bold;
+}
+#container{
+  position:relative;
+}
+canvas{
+  border:2px solid #6b2000;
+  background:#f7d9a8;
+  border-radius:6px;
+}
+.tip{
+  margin-top:16px;
+  font-size:14px;
+  color:#666;
+  text-align:center;
+}
+</style>
+</head>
+<body>
+<div class="back" onclick="history.back()">← 返回首页</div>
+<h1>五子棋</h1>
+<div class="ctrl">
+  <label>难度：</label>
+  <select id="level">
+    <option value="1">简单</option>
+    <option value="2">初级</option>
+    <option value="3" selected>中等</option>
+    <option value="4">困难</option>
+    <option value="5">地狱</option>
+  </select>
+  <button id="restart">重新开局</button>
+</div>
+<div id="msg">黑方先行，请落子</div>
+<div id="container">
+  <canvas id="goban" width="450" height="450"></canvas>
+</div>
+<div class="tip">黑棋是你，白棋是电脑，连成五颗获胜</div>
+
+<script>
+const canvas = document.getElementById('goban');
+const ctx = canvas.getContext('2d');
+const levelSel = document.getElementById('level');
+const restartBtn = document.getElementById('restart');
+const msgEl = document.getElementById('msg');
+
+const size = 15;
+const cell = 28;
+const padding = 14;
+
+let board;
+let depth = 3;
+let turnHuman = true;
+let gameOver = false;
+
+const scoreTable = {
+  five: 100000,
+  liveFour: 10000,
+  deadFour: 1000,
+  liveThree: 500,
+  deadThree: 100,
+  liveTwo: 20,
+  deadTwo: 5
+};
+
+function initBoard(){
+  board = Array.from({length:size}, ()=>Array(size).fill(0));
+  turnHuman = true;
+  gameOver = false;
+  setMsg("黑方先行，请落子");
+}
+function setMsg(s){ msgEl.textContent = s; }
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle="#6b2000";
+  ctx.lineWidth=1;
+  for(let i=0;i<size;i++){
+    ctx.beginPath();
+    ctx.moveTo(padding, padding + i*cell);
+    ctx.lineTo(padding + (size-1)*cell, padding + i*cell);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(padding + i*cell, padding);
+    ctx.lineTo(padding + i*cell, padding + (size-1)*cell);
+    ctx.stroke();
+  }
+  const star = [3,7,11];
+  ctx.fillStyle="#6b2000";
+  for(const x of star){
+    for(const y of star){
+      ctx.beginPath();
+      ctx.arc(padding+x*cell, padding+y*cell,4,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+  for(let i=0;i<size;i++){
+    for(let j=0;j<size;j++){
+      const v = board[i][j];
+      if(!v) continue;
+      ctx.beginPath();
+      ctx.arc(padding+j*cell, padding+i*cell,11,0,Math.PI*2);
+      if(v===1){
+        ctx.fillStyle="#111";
+      }else{
+        ctx.fillStyle="#fff";
+      }
+      ctx.fill();
+      ctx.strokeStyle="#444";
+      ctx.lineWidth=1;
+      ctx.stroke();
+    }
+  }
+}
+
+function inBoard(x,y){
+  return x>=0&&x<size&&y>=0&&y<size;
+}
+
+function countLine(x,y,dx,dy,player){
+  let c=0;
+  let nx=x+dx, ny=y+dy;
+  while(inBoard(nx,ny) && board[nx][ny]===player){
+    c++; nx+=dx; ny+=dy;
+  }
+  return c;
+}
+
+function isWin(x,y,player){
+  const dirs = [[1,0],[0,1],[1,1],[1,-1]];
+  for(const [dx,dy] of dirs){
+    const l1 = countLine(x,y,dx,dy,player);
+    const l2 = countLine(x,y,-dx,-dy,player);
+    if(l1+l2+1 >=5) return true;
+  }
+  return false;
+}
+
+function getLine(x,y,dx,dy,player){
+  let seq = [];
+  let nx = x - dx, ny = y - dy;
+  while(inBoard(nx,ny) && board[nx][ny]===player){
+    seq.push(player); nx -= dx; ny -= dy;
+  }
+  seq.push(player);
+  nx = x + dx; ny = y + dy;
+  while(inBoard(nx,ny) && board[nx][ny]===player){
+    seq.push(player); nx += dx; ny += dy;
+  }
+  return seq;
+}
+
+function evalPoint(x,y,player){
+  let total = 0;
+  const dirs = [[1,0],[0,1],[1,1],[1,-1]];
+  for(const [dx,dy] of dirs){
+    const seq = getLine(x,y,dx,dy,player);
+    const len = seq.length;
+    if(len >=5) total += scoreTable.five;
+    else if(len ===4){
+      total += scoreTable.liveFour;
+    }else if(len ===3){
+      total += scoreTable.liveThree;
+    }else if(len ===2){
+      total += scoreTable.liveTwo;
+    }
+  }
+  return total;
+}
+
+function evaluate(){
+  let s = 0;
+  for(let i=0;i<size;i++){
+    for(let j=0;j<size;j++){
+      if(board[i][j]===2){
+        s += evalPoint(i,j,2);
+      }else if(board[i][j]===1){
+        s -= evalPoint(i,j,1);
+      }
+    }
+  }
+  return s;
+}
+
+function getCandidate(){
+  const cand = new Set();
+  for(let i=0;i<size;i++){
+    for(let j=0;j<size;j++){
+      if(board[i][j]) continue;
+      let ok = false;
+      for(let di=-2;di<=2;di++){
+        for(let dj=-2;dj<=2;dj++){
+          if(di===0&&dj===0) continue;
+          if(inBoard(i+di,j+dj) && board[i+di][j+dj]){
+            ok = true; break;
+          }
+        }
+        if(ok) break;
+      }
+      if(ok) cand.add(i*size + j);
+    }
+  }
+  const list = Array.from(cand).map(v=>({x:Math.floor(v/size), y:v%size}));
+  if(list.length === 0) return [{x:7,y:7}];
+  return list.sort(()=>Math.random()-0.5);
+}
+
+function minimax(d, maxPly, alpha, beta){
+  if(d <=0) return evaluate();
+  const cand = getCandidate();
+  if(cand.length ===0) return evaluate();
+  if(maxPly){
+    let best = -Infinity;
+    for(const p of cand){
+      const {x,y}=p;
+      board[x][y] = 2;
+      if(isWin(x,y,2)){
+        board[x][y]=0;
+        return scoreTable.five;
+      }
+      const sc = minimax(d-1, false, alpha, beta);
+      board[x][y] = 0;
+      best = Math.max(best, sc);
+      alpha = Math.max(alpha, best);
+      if(beta <= alpha) break;
+    }
+    return best;
+  }else{
+    let best = Infinity;
+    for(const p of cand){
+      const {x,y}=p;
+      board[x][y] = 1;
+      if(isWin(x,y,1)){
+        board[x][y]=0;
+        return -scoreTable.five;
+      }
+      const sc = minimax(d-1, true, alpha, beta);
+      board[x][y] = 0;
+      best = Math.min(best, sc);
+      beta = Math.min(beta, best);
+      if(beta <= alpha) break;
+    }
+    return best;
+  }
+}
+
+function aiMove(){
+  if(gameOver) return;
+  const cand = getCandidate();
+  let bestScore = -Infinity;
+  let best = cand[0];
+  for(const p of cand){
+    const {x,y}=p;
+    board[x][y] = 2;
+    if(isWin(x,y,2)){
+      board[x][y]=0;
+      board[x][y]=2;
+      endGame(false, x, y);
+      return;
+    }
+    const sc = minimax(depth-1, false, -Infinity, Infinity);
+    board[x][y] = 0;
+    if(sc > bestScore){
+      bestScore = sc;
+      best = p;
+    }
+  }
+  board[best.x][best.y] = 2;
+  if(isWin(best.x, best.y, 2)){
+    endGame(false, best.x, best.y);
+  }else{
+    turnHuman = true;
+    setMsg("轮到你落子");
+  }
+  draw();
+}
+
+function endGame(humanWin, x, y){
+  gameOver = true;
+  if(humanWin){
+    setMsg("恭喜，你获胜了！");
+  }else{
+    setMsg("电脑获胜！");
+  }
+}
+
+canvas.onclick = function(e){
+  if(gameOver || !turnHuman) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const j = Math.round((mx - padding)/cell);
+  const i = Math.round((my - padding)/cell);
+  if(!inBoard(i,j) || board[i][j]) return;
+  board[i][j] = 1;
+  if(isWin(i,j,1)){
+    endGame(true, i, j);
+    draw();
+    return;
+  }
+  turnHuman = false;
+  setMsg("电脑思考……");
+  draw();
+  setTimeout(aiMove, 250);
+};
+
+levelSel.onchange = ()=>{
+  const map = {1:1,2:2,3:3,4:4,5:6};
+  depth = map[levelSel.value];
+};
+restartBtn.onclick = ()=>{
+  initBoard(); draw();
+};
+
+initBoard();
+draw();
+</script>
+</body>
+</html>
